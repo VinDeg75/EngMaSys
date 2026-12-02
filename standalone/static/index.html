@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solis EMS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#25354a;--text:#e7eef8;--muted:#93a5ba;--green:#42d392;--blue:#5ba8ff;--orange:#ffbd59}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0,#162b42,var(--bg) 48%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+    main{max-width:1250px;margin:auto;padding:30px 24px}header{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:22px}
+    h1{font-size:25px;margin:0}header p,.sub{color:var(--muted);margin:4px 0 0}.badge{padding:7px 12px;border:1px solid #35634f;border-radius:20px;color:var(--green);font-size:12px;font-weight:700;letter-spacing:.08em}
+    .cards{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:13px}.card,.chart-panel{background:linear-gradient(145deg,#172438,#111a29);border:1px solid var(--line);border-radius:13px}
+    .card{padding:17px}.label{font-size:12px;color:var(--muted)}.value{font-size:27px;font-weight:700;margin-top:8px}.unit{font-size:14px;color:var(--muted);font-weight:500}
+    .chart-panel{display:flex;flex-direction:column;margin-top:16px;padding:18px 20px}.chart-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}.chart-head h2{font-size:16px;margin:0}
+    .chart-box{position:relative;flex:1 1 auto;height:350px;min-height:240px}.chart-box canvas{display:block;width:100%!important;height:100%!important}
+    .pane-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+    .pane-header h2{margin:0;font-size:19px}
+    .pane-header .section-note{margin:4px 0 0}
+    .pane-actions{display:flex;gap:9px;flex-wrap:wrap}
+    .notice-bar{font-size:13px;color:var(--muted);margin:0 0 14px}
+    .notice-bar:not(:empty){padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#0c1625;line-height:1.5}
+    .notice-bar.warning{color:var(--orange);border-color:#6b4a25}
+    .notice-bar.danger{color:#ff4057;border-color:#6b2a33}
+    .legend{font-size:12px;color:var(--muted)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:1px solid #38516d;background:#1a2a3f;color:var(--text);padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer}button.primary{background:#176b50;border-color:#238567}button:hover{filter:brightness(1.15)}button:disabled{opacity:.5;cursor:wait}
+    .app-nav{display:flex;gap:8px;margin:8px 0 18px;flex-wrap:wrap}.app-nav button.active{background:#176b50;border-color:#238567}.app-pane[hidden]{display:none}.settings{margin-top:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}.settings h2{margin:0 0 12px}.settings h3{margin:22px 0 8px;font-size:15px}.form-grid{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}.field input,.field select,table input,table select{width:100%;padding:8px;background:#0c1625;color:var(--text);border:1px solid #35485f;border-radius:6px;font:inherit}.check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px;margin:12px 0}.check input{accent-color:var(--green)}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:500;padding:7px}td{padding:5px}td button{padding:6px 9px}.hint{font-size:12px;color:var(--muted);margin:7px 0}.settings-actions{display:flex;gap:9px;margin-top:16px;flex-wrap:wrap}.plan-panel{height:auto;max-height:620px;overflow:auto}.plan-day{padding:14px 0 4px}.plan-day+.plan-day{border-top:1px solid var(--line)}.plan-day-heading{display:flex;align-items:baseline;gap:9px;margin:0 0 10px;font-size:15px}.plan-day-heading time{color:var(--muted);font-size:12px;font-weight:400}.decision-card{position:relative;margin:9px 0;padding:13px 15px 13px 18px;background:#0c1625;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px}.decision-card.solar{border-left-color:var(--green)}.decision-card.grid{border-left-color:var(--orange)}.decision-card.export{border-left-color:#bd8cff}.decision-card.warning{border-left-color:#ff4057}.decision-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.decision-heading strong{font-size:14px}.decision-time{color:var(--muted);font-size:12px;white-space:nowrap}.decision-now{padding:2px 7px;border-radius:10px;background:#176b50;color:#d9ffec;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.decision-card p{margin:5px 0;color:#becbdd;font-size:13px}.decision-card details{margin-top:8px;color:var(--muted);font-size:12px}.decision-card summary{cursor:pointer}.decision-card details p{color:var(--muted)}.plan-empty{padding:12px 0;color:var(--muted);font-size:13px}.day-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.day-card{padding:12px;background:#0c1625;border:1px solid var(--line);border-radius:8px}.day-card strong,.day-card span,.day-card small{display:block}.day-card small{color:var(--muted);margin-top:4px}.parameter-card{padding:10px;background:#0c1625;border:1px solid var(--line);border-radius:8px}.parameter-card span,.parameter-card strong{display:block}.parameter-card span{font-size:11px;color:var(--muted)}.optimizer-table-wrap{overflow:auto;max-height:520px}.optimizer-table{min-width:1250px}.optimizer-table th{position:sticky;top:0;background:#121d2e;z-index:1}.optimizer-equations code{display:block;white-space:normal;color:#c5d5e8;padding:8px 10px;margin:6px 0;background:#0c1625;border-radius:6px}
+    .warning{color:var(--orange)}.danger{color:#ff4057;font-weight:700}
+    @media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(140px,1fr))}}
+    @media(max-width:850px){.cards{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start;flex-direction:column}.chart-box{height:300px}.pane-header{flex-direction:column}}
+    /* Instellingen: gegroepeerde secties */
+    .settings-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:4px}
+    .settings-header h2{margin:0 0 4px}
+    .settings-header p{margin:0;max-width:780px}
+    .settings-header-actions{display:flex;align-items:center;gap:12px}
+    .save-status{font-size:12px;color:var(--green);min-height:1em}
+    .save-status.warning{color:var(--orange)}
+    .inline-result{display:none;margin-top:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0c1625;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+    .inline-result:not(:empty){display:block}
+    .inline-result.pending{color:var(--muted)}
+    .inline-result.success{color:var(--green);border-color:#2a6b52}
+    .inline-result.error{color:var(--orange);border-color:#6b4a25}
+    .settings .settings-section{margin-top:16px;padding:16px 18px;background:#0f1a2a;border:1px solid var(--line);border-radius:10px}
+    .settings .settings-section h3{margin:0 0 4px;font-size:15px}
+    .settings .settings-section h4{margin:18px 0 6px;font-size:13.5px;color:var(--text)}
+    .section-note{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.5}
+    .settings-section .hint{margin:10px 0 0;padding-left:10px;border-left:3px solid #2c4a68;line-height:1.5}
+    .settings-section .check{margin:8px 0}
+    .form-grid.modbus-grid{grid-template-columns:1.15fr 1.35fr .65fr .65fr}
+    .grid-2{grid-template-columns:repeat(2,minmax(200px,1fr));max-width:720px}
+    .grid-4{grid-template-columns:repeat(4,minmax(170px,1fr))}
+    .coord-grid{grid-template-columns:repeat(2,minmax(150px,240px))}
+    .trading-profile-field{max-width:460px}
+    .table-wrap{overflow:auto;margin-top:10px}
+    .address-row{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .address-row .field{flex:1 1 280px}
+    .address-results{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:8px}
+    .address-results:empty{display:none}
+    .address-results button{text-align:left;font-size:13px}
+    .map-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 8px}
+    .map-toolbar label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+    .map-toolbar select{width:auto;min-width:150px;padding:7px 9px;background:#0c1625;color:var(--text);border:1px solid #35485f;border-radius:6px;font:inherit}
+    .map-legend{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+    .map-legend .swatch{display:inline-block;width:18px;height:4px;border-radius:2px;margin-left:6px}
+    .map-legend .swatch.panel{background:#ffbd59;height:5px}
+    .map-legend .swatch.azimuth{background:#42d392}
+    .azimuth-readout{font-size:13px;font-weight:700;color:var(--green);min-width:90px}
+    .pv-map{position:relative;z-index:0;height:340px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:#0c1625;overflow:hidden}
+    .pv-map.map-unavailable{display:flex;align-items:center;justify-content:center;padding:20px;color:var(--muted);font-size:13px;text-align:center}
+    .pv-t-marker{background:none;border:0}
+    .pv-t{ position:relative;width:120px;height:120px;transform-origin:60px 34px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+    .pv-t svg{display:block;overflow:visible}
+    .pv-t-bar{stroke:#ffbd59;stroke-width:1;stroke-linecap:round}
+    .pv-t-leg{stroke:#42d392;stroke-width:1;stroke-linecap:round}
+    .pv-t-pivot{fill:#e7eef8;stroke:#0b1220;stroke-width:2}
+    .pv-t-handle{position:absolute;left:60px;top:96px;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#42d392;border:2px solid #0b1220;cursor:grab;box-shadow:0 0 0 3px rgba(66,211,146,.3)}
+    .pv-t-handle:active{cursor:grabbing}
+    .map-compass{background:rgba(11,18,32,.82);border:1px solid var(--line);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text);pointer-events:none}
+    .settings-savebar{position:sticky;bottom:10px;display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap;margin-top:18px;padding:12px 16px;background:rgba(18,29,46,.96);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+    .settings-savebar .hint{margin:0;border:0;padding:0}
+    @media(max-width:1050px){.grid-4{grid-template-columns:repeat(2,minmax(180px,1fr))}}
+    @media(max-width:850px){.form-grid.modbus-grid{grid-template-columns:repeat(2,minmax(140px,1fr))}.coord-grid{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr;max-width:none}.settings{padding:16px}}
+    @media(max-width:700px){.form-grid{grid-template-columns:1fr}.settings .settings-section{padding:14px}.settings-header{align-items:stretch}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div><h1>Solis EMS</h1><p>Hybride energieplanning · Nazareth, België</p></div><span class="badge" id="mode">DRY-RUN</span></header>
+  <nav class="app-nav" aria-label="Hoofdnavigatie">
+    <button class="active" type="button" onclick="showPane('dashboardPane',this)">Dashboard</button>
+    <button type="button" onclick="showPane('settingsPane',this)">Instellingen</button>
+    <button type="button" onclick="showPane('pvForecastPane',this)">PV · 5 dagen</button>
+    <button type="button" onclick="showPane('daTrendPane',this)">DA Price Trend</button>
+    <button type="button" onclick="showPane('optimizerPane',this)">MILP-model</button>
+  </nav>
+  <section id="dashboardPane" class="app-pane">
+  <div class="pane-header">
+    <div>
+      <h2>Dashboard</h2>
+      <p class="section-note">Actuele toestand en het rollende plan. Herbereken na het wijzigen van instellingen.</p>
+    </div>
+    <div class="pane-actions">
+      <button class="primary" type="button" onclick="action('/api/recalculate')">Nu herberekenen</button>
+      <button type="button" disabled title="Live-aansturing blijft geblokkeerd totdat de RAM-registermapping is gevalideerd.">Live-aansturing vergrendeld</button>
+      <button type="button" onclick="action('/api/simulate')">Simuleer dagprofiel</button>
+    </div>
+  </div>
+  <div id="notice" class="notice-bar" role="status" aria-live="polite"></div>
+  <section class="cards">
+    <article class="card"><div class="label">Batterij SoC</div><div class="value" id="soc">--<span class="unit"> %</span></div></article>
+    <article class="card"><div class="label">PV-vermogen</div><div class="value" id="pv">--<span class="unit"> kW</span></div></article>
+    <article class="card"><div class="label">Huisverbruik</div><div class="value" id="load">--<span class="unit"> kW</span></div></article>
+    <article class="card"><div class="label">Netvermogen P1</div><div class="value" id="grid" style="font-size:21px">--</div></article>
+    <article class="card"><div class="label">EMS-setpoint</div><div class="value" id="setpoint">--<span class="unit"> kW</span></div></article>
+    <article class="card"><div class="label">Planningstatus</div><div class="value" id="solver" style="font-size:17px">Laden…</div></article>
+  </section>
+  <section class="chart-panel"><div class="chart-head"><h2 id="planningHorizonTitle">Verbruik, SoC, netstromen en tarieven · 72 uur</h2><span class="legend">kW: huis/import/injectie · SoC (%) met reservevloer · tarief (€/kWh)</span></div><div class="chart-box"><canvas id="chart"></canvas></div><p class="hint">Gestippelde lijnen tonen beschikbare prijsramingen; officiële prijzen blijven ononderbroken. Schakel de D+2-modelraming in via Instellingen. Negatieve tarieven zijn rood gemarkeerd.</p></section>
+  <section class="chart-panel"><div class="chart-head"><h2>PV, huisverbruik en batterijvermogen</h2><span class="legend">Alle vermogens starten op 0 kW · felle gele lijn: stand van de zon (hoogte) · buitentemperatuur indien beschikbaar</span></div><div class="chart-box"><canvas id="batteryChart"></canvas></div><p class="hint">De gemeten maandpiek wordt geschat met P1-metingen in afgeronde kwartieren (minstens 12 metingen). Voor de rest van de maand plant het EMS met de hoogste waarde van die piek en de Fluvius-minimumvloer. Tot een geldig kwartier beschikbaar is, geldt alleen de minimumvloer.</p></section>
+  <section class="chart-panel plan-panel"><div class="chart-head"><h2>Beslissingen</h2><span class="legend">Verwachte batterijacties per dag</span></div><p class="hint">De planning licht per periode toe wat de batterij doet en welke energiehoeveelheid daarbij hoort.</p><div id="planExplanation"></div></section>
+  </section>
+  <section id="settingsPane" class="app-pane" hidden>
+  <div class="settings">
+    <div class="settings-header">
+      <div>
+        <h2>EMS-instellingen</h2>
+        <p class="sub">Bepaal waarmee de planner rekent: databronnen, locatie, tarieven, batterij en PV. Wijzigingen worden pas actief na opslaan en herberekenen.</p>
+      </div>
+      <div class="settings-header-actions">
+        <span id="settingsSaveStatus" class="save-status" role="status"></span>
+        <button class="primary" type="button" onclick="saveConfig()">Opslaan</button>
+      </div>
+    </div>
+
+    <section class="settings-section">
+      <h3>1 · Databronnen</h3>
+      <p class="section-note">Kies of het EMS echte externe data gebruikt of alles lokaal simuleert. De aansturing van de omvormer blijft in beide gevallen dry-run.</p>
+      <label class="check"><input id="offlineSimulation" type="checkbox"> Offline simulatie voor PV, tarieven en voorspelling (geen externe API's)</label>
+      <label class="check"><input id="modbusEnabled" type="checkbox"> Actuele meetwaarden uitlezen via Modbus</label>
+    </section>
+
+    <section class="settings-section">
+      <h3>2 · Modbus-omvormer</h3>
+      <p class="section-note">Deze verbinding levert de werkelijke SoC, PV-opbrengst en netstroom. Zonder correcte host, poort en unit-ID plant het EMS op simulatiewaarden.</p>
+      <div class="form-grid modbus-grid">
+        <label class="field">Solis-omvormermodel<select id="modbusInverterModel">
+          <option value="solis_s6_eh3p">Solis S6 EH3P (3-fase)</option>
+          <option value="solis_s6_eh1p">Solis S6 EH1P (1-fase)</option>
+        </select></label>
+        <label class="field">Modbus host / IP<input id="modbusHost" autocomplete="off"></label>
+        <label class="field">TCP-poort<input id="modbusPort" type="number" min="1" max="65535"></label>
+        <label class="field">Unit ID / slave ID<input id="modbusUnit" type="number" min="0" max="255" step="1" required></label>
+      </div>
+      <p class="hint">Unit ID is het Modbus-apparaatnummer (0–255, meestal 1), niet het serienummer. Adressen worden als 0-based PDU-offset verstuurd. De schaalfactor zet de ruwe waarde om naar kW of % (bijvoorbeeld W → kW: 0,001); controleer ook signed en woordvolgorde.</p>
+      <div class="settings-actions">
+        <button type="button" onclick="applyModbusProfile()">Standaardregisters invullen</button>
+        <button class="primary" type="button" onclick="testModbus()">Uitlezing testen</button>
+      </div>
+      <div class="inline-result" id="modbusResult" role="status" aria-live="polite"></div>
+      <div class="table-wrap"><table><thead><tr><th>Meetwaarde</th><th>Type</th><th>Adres</th><th>Woorden</th><th>Woordvolgorde</th><th>Schaal</th><th>Signed</th><th></th></tr></thead><tbody id="registerRows"></tbody></table></div>
+      <button type="button" onclick="addRegisterRow()">+ Meetregister</button>
+    </section>
+
+    <section class="settings-section">
+      <h3>3 · P1-meter</h3>
+      <p class="section-note">De HomeWizard P1 levert het werkelijke netvermogen. Daarmee bewaakt het EMS de Fluvius-kwartierpiek en kan het import en injectie exact sturen.</p>
+      <label class="check"><input id="p1Enabled" type="checkbox"> HomeWizard P1 gebruiken voor werkelijk netvermogen (import positief, injectie negatief)</label>
+      <div class="form-grid grid-2">
+        <label class="field">HomeWizard P1 IP-adres<input id="p1Host" autocomplete="off" placeholder="192.168.1.50"></label>
+        <label class="field">Lokale API-poort<input id="p1Port" type="number" min="1" max="65535" step="1"></label>
+      </div>
+      <p class="hint">Leest lokaal `http://IP/api/v1/data` uit (veld `active_power_w`). Schakel de lokale API in de HomeWizard-app in. Deze meting overschrijft alleen het netvermogen; andere waarden komen uit Modbus of simulatie.</p>
+      <div class="settings-actions">
+        <button type="button" onclick="testP1()">P1 uitlezen testen</button>
+      </div>
+      <div class="inline-result" id="p1Result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="settings-section">
+      <h3>4 · Adres, coördinaten en dakoriëntatie</h3>
+      <p class="section-note">Het adres bepaalt de zonneberekening, het Fluvius-netgebied en de tarieven. De coördinaten worden automatisch ingevuld door de adreszoeker en bepalen de zonnehoogte en opbrengst.</p>
+      <div class="address-row">
+        <label class="field">Adres<input id="locationAddress" autocomplete="street-address" placeholder="Straat, huisnummer, postcode, gemeente"></label>
+        <button type="button" onclick="searchAddress()">Adres opzoeken</button>
+      </div>
+      <div id="addressResults" class="address-results"></div>
+      <div class="inline-result" id="addressResult" role="status" aria-live="polite"></div>
+      <div class="form-grid coord-grid">
+        <label class="field">Breedtegraad (°N)<input id="latitude" type="number" step="any"></label>
+        <label class="field">Lengtegraad (°O)<input id="longitude" type="number" step="any"></label>
+      </div>
+      <p class="hint">Je adres wordt pas na klikken naar OpenStreetMap/Nominatim gestuurd. Kies het juiste resultaat; het Fluvius-netgebied wordt daarna voorgesteld. Onbekende gemeenten moet je handmatig toewijzen.</p>
+      <div class="map-toolbar">
+        <span class="map-legend"><i class="swatch panel"></i> paneelrij <i class="swatch azimuth"></i> kijkrichting</span>
+        <label>Azimut voor <select id="azimuthStringSelect"></select></label>
+        <span class="azimuth-readout" id="azimuthReadout">—</span>
+      </div>
+      <div id="pvMap" class="pv-map"></div>
+      <p class="hint">Sleep de T naar je dak: de gele lijn stelt de paneelrij voor, het groene been wijst waar de panelen naartoe kijken. Draai aan de ronde hendel om de azimut te zetten en klik op de kaart om de T te verplaatsen. De waarde wordt direct in de gekozen PV-string gezet (0° = noord, 90° = oost, 180° = zuid, -90° = west). Schakel rechtsboven tussen satellietbeeld en OpenStreetMap.</p>
+    </section>
+
+    <section class="settings-section">
+      <h3>5 · PV-strings en temperatuurmodel</h3>
+      <p class="section-note">Elke string heeft een eigen piekvermogen, azimut en helling. Meerdere strings geven een nauwkeuriger beeld bij oost/west-opstelling of meerdere dakvlakken.</p>
+      <div class="table-wrap"><table><thead><tr><th>Naam</th><th>Piek (kWp)</th><th>Azimut (°)</th><th>Tilt (°)</th><th></th></tr></thead><tbody id="pvStringRows"></tbody></table></div>
+      <button type="button" onclick="addPvString()">+ PV-string</button>
+      <div class="form-grid grid-2">
+        <label class="field">Vermogenscoëfficiënt (%/°C)<input id="pvTemperatureCoefficient" type="number" min="-1" max="-0.01" step="any"></label>
+        <label class="field">NOCT celtemperatuur (°C)<input id="pvNoct" type="number" min="20" max="80" step="any"></label>
+      </div>
+      <p class="hint">De temperatuurcorrectie verlaagt de opbrengst op warme dagen. Gebruik de waarden uit het paneeldatasheet; de standaardwaarden zijn veilige aannames.</p>
+    </section>
+
+    <section class="settings-section">
+      <h3>6 · Netgebied en tarieven</h3>
+      <p class="section-note">Netkosten en leveranciersprijzen samen bepalen wanneer laden of ontladen geld oplevert. Een verkeerd netgebied of tariefjaar geeft een foutieve planning.</p>
+      <div class="form-grid grid-4">
+        <label class="field">Fluvius-netgebied<select id="fluviusOperator">
+          <option value="">Selecteer netgebied</option>
+          <option value="fluvius_antwerpen">Fluvius Antwerpen</option>
+          <option value="fluvius_halle_vilvoorde">Fluvius Halle-Vilvoorde</option>
+          <option value="fluvius_imewo">Fluvius Imewo</option>
+          <option value="fluvius_kempen">Fluvius Kempen</option>
+          <option value="fluvius_limburg">Fluvius Limburg</option>
+          <option value="fluvius_midden_vlaanderen">Fluvius Midden-Vlaanderen</option>
+          <option value="fluvius_west">Fluvius West</option>
+          <option value="fluvius_zenne_dijle">Fluvius Zenne-Dijle</option>
+        </select></label>
+        <label class="field">Tariefjaar<input id="fluviusYear" type="number" min="2020" max="2100" step="1"></label>
+        <label class="field">Capaciteitstarief (€/kW/maand)<input id="fluviusCapacityRate" type="number" min="0" step="any"></label>
+        <label class="field">Netafname (€/kWh)<input id="fluviusKwhRate" type="number" min="0" step="any"></label>
+      </div>
+      <div class="settings-actions">
+        <button type="button" onclick="fetchFluviusTariff()">Officiële Fluvius-tarieven ophalen</button>
+      </div>
+      <div class="inline-result" id="fluviusResult" role="status" aria-live="polite"></div>
+      <p class="hint" id="fluviusSource"></p>
+      <h4>Dynamische leveranciersprijzen</h4>
+      <div class="form-grid grid-4">
+        <label class="field">Tariefprovider<select id="tariffProvider"><option value="simulation">Simulatie</option><option value="energy_knights">Energy Knights · Agilior Online</option><option value="custom_json">Eigen JSON-endpoint</option></select></label>
+        <label class="field">API-endpoint URL<input id="tariffUrl" type="url" placeholder="https://..."></label>
+        <label class="field">Prijs-schaalfactor<input id="tariffScale" type="number" min="0.000001" step="any"></label>
+        <label class="field">Injectieprijs bij simulatie (€/kWh)<input id="feedInPrice" type="number" step="any"></label>
+      </div>
+      <label class="check"><input id="energyKnightsSolar" type="checkbox"> Energy Knights Solar-optie actief</label>
+      <p class="hint">Agilior Online volgt de officiële formule: afname `(Belpex_15 × 1,03 + 7) €/MWh`, omgerekend naar €/kWh en inclusief 6% btw; Solar-injectie `(Belpex_15 − 12) €/MWh`. De getoonde leveranciersprijzen sluiten Fluvius/netkosten en heffingen uit; die blijven aparte optimalisatiekosten. Eigen JSON-providers moeten kwartierprijzen voor de volledige horizon van 72 uur leveren.</p>
+      <label class="check"><input id="forecastD2PricesEnabled" type="checkbox"> Modelraming van dynamische prijzen voor overmorgen inschakelen</label>
+      <p class="hint">Zonder D+2-raming plant het EMS alleen met gepubliceerde prijzen en kan het kansen op overmorgen missen. Officiële prijzen blijven altijd voorgaan op de raming.</p>
+    </section>
+
+    <section class="settings-section">
+      <h3>7 · Batterij en handelsplan</h3>
+      <p class="section-note">Capaciteit en SoC-grenzen bepalen hoeveel ruimte de optimizer heeft. Het handelsprofiel bepaalt hoe agressief die ruimte wordt benut.</p>
+      <label class="field trading-profile-field">Handelsprofiel<select id="tradingProfile">
+        <option value="max_trading">Max trading · minimale ingestelde winstmarge</option>
+        <option value="balanced">Gebalanceerd · dubbele winstmarge</option>
+        <option value="max_self_consumption">Max zelfverbruik · geen netarbitrage</option>
+      </select></label>
+      <div class="form-grid">
+        <label class="field">Accucapaciteit (kWh)<input id="batteryCapacity" type="number" min="0.1" step="any" oninput="updateBatteryReserveHint()"></label>
+        <label class="field">Minimum-SoC voor huisverbruik (%)<input id="batteryMinSoc" type="number" min="0" max="100" step="any" oninput="updateBatteryReserveHint()"></label>
+        <label class="field">Handelsreserve voor batterij-injectie (% SoC)<input id="batteryReserveSoc" type="number" min="0" max="100" step="any" oninput="updateBatteryReserveHint()"></label>
+        <label class="field">Minimale net-arbitragemarge (€/kWh)<input id="minimumTradeProfit" type="number" min="0" step="any"></label>
+        <label class="field">Minimum net-arbitragevolume per kwartier (kWh)<input id="minimumTradeEnergy" type="number" min="0.01" step="0.01"></label>
+      </div>
+      <p class="hint" id="batteryReserveHint"></p>
+      <p class="hint">Max trading gebruikt de ingestelde winstdrempel; gebalanceerd vereist tweemaal die marge; max zelfverbruik schakelt netladen en batterij-injectie uit maar laat PV-laden en huisverbruik toe. De minimum-SoC blijft gelden. Bij negatieve injectieprijzen plant de optimizer geen export en rekent hij PV-afregeling mee; dit is alleen een planningsbescherming, geen live-afregeling van de omvormer.</p>
+      <p class="hint">De marge- en volumefilters gelden uitsluitend voor netarbitrage, nooit voor huisverbruik of PV-laden.</p>
+    </section>
+
+    <section class="settings-section">
+      <h3>8 · Extra elektrische verbruikers</h3>
+      <p class="section-note">Alleen nodig als je EV of elektrische verwarming nog niet in het geleerde huisprofiel zit. Anders telt het EMS het verbruik dubbel.</p>
+      <h4>Elektrische auto</h4>
+      <label class="check"><input id="evEnabled" type="checkbox"> Elektrische auto meenemen in de verbruiksprognose</label>
+      <div class="form-grid grid-4">
+        <label class="field">EV-laadbehoefte per dag (kWh)<input id="evDailyCharge" type="number" min="0" step="any"></label>
+        <label class="field">Max. laadvermogen (kW)<input id="evMaxCharge" type="number" min="0.1" step="any"></label>
+        <label class="field">Aangesloten vanaf (uur)<input id="evPlugInHour" type="number" min="0" max="23" step="1"></label>
+        <label class="field">Vertrek / einde laadvenster (uur)<input id="evDepartureHour" type="number" min="0" max="23" step="1"></label>
+      </div>
+      <p class="hint">De dagenergie wordt gelijkmatig over het aangesloten venster verdeeld en als extra verbruik gepland. De EMS plant niet rechtstreeks de laadpaal.</p>
+      <h4>Elektrische verwarming</h4>
+      <label class="check"><input id="electricHeatingEnabled" type="checkbox"> Elektrische ruimteverwarming meenemen</label>
+      <div class="form-grid">
+        <label class="field">Verwarmingstype<select id="heatingSystemType"><option value="resistance">Direct elektrisch</option><option value="heat_pump">Warmtepomp</option></select></label>
+        <label class="field">Binnensetpoint (°C)<input id="heatingSetpoint" type="number" min="10" max="30" step="any"></label>
+        <label class="field">Warmteverlies (kW warmte/°C)<input id="heatingLoss" type="number" min="0" step="any"></label>
+        <label class="field">Max. elektrisch verwarmingsvermogen (kW)<input id="heatingMaxPower" type="number" min="0.1" step="any"></label>
+        <label class="field">Warmtepomp-COP bij 7 °C<input id="heatPumpCop" type="number" min="1" max="6" step="any"></label>
+      </div>
+      <p class="hint">De extra verwarmingslast volgt het verschil tussen buitentemperatuur en setpoint; voor een warmtepomp varieert de COP met buitentemperatuur. Dit is een vereenvoudigd steady-state model en wordt boven op het geleerde huisprofiel gezet. Schakel dit uit als verwarming al volledig in het leerprofiel zit.</p>
+    </section>
+
+    <section class="settings-section">
+      <h3>9 · Historische simulatie</h3>
+      <p class="section-note">Test de strategie achteraf met heranalyseweer en gepubliceerde prijzen. Geen live data of Modbus-aansturing nodig.</p>
+      <div class="form-grid">
+        <label class="field">Referentiedatum<input id="historicalReferenceDate" type="date"></label>
+        <label class="field">Aantal dagen vooruit (1–3)<input id="historicalDays" type="number" min="1" max="3" step="1" value="2"></label>
+        <label class="field">Begin-SoC (%)<input id="historicalInitialSoc" type="number" min="0" max="100" step="any" value="50"></label>
+      </div>
+      <p class="hint">Backtest op historische Open-Meteo-heranalyse en gerealiseerde Energy Knights-prijzen. Open-Meteo publiceert weerdata met vertraging; de volledige simulatieperiode moet minstens 5 dagen oud zijn. De PV-opbrengst is gemodelleerd en het resultaat heeft perfecte voorkennis van de gekozen periode.</p>
+      <div class="settings-actions">
+        <button type="button" class="primary" onclick="simulateHistorical()">Historische periode simuleren</button>
+      </div>
+      <div class="inline-result" id="historicalResult" role="status" aria-live="polite"></div>
+    </section>
+
+    <div class="settings-savebar">
+      <span class="hint">Wijzigingen worden pas actief na opslaan en herberekenen.</span>
+      <span id="settingsSaveBarStatus" class="save-status" role="status"></span>
+      <button class="primary" type="button" onclick="saveConfig()">Instellingen opslaan</button>
+    </div>
+  </div>
+  </section>
+
+  <section id="pvForecastPane" class="app-pane" hidden>
+    <section class="chart-panel">
+      <div class="chart-head"><h2>PV-voorspelling · komende 5 dagen</h2><button type="button" onclick="loadPvForecast(true)">Ververs</button></div>
+      <p class="hint" id="pvForecastSource">Voorspelling wordt geladen zodra je dit paneel opent. De eerste uren zijn doorgaans nauwkeuriger dan dag 4–5. De opbrengst wordt gecorrigeerd met de verwachte luchttemperatuur.</p>
+      <div class="chart-box"><canvas id="pvFiveDayChart"></canvas></div>
+    </section>
+    <section class="chart-panel plan-panel">
+      <div class="chart-head"><h2>Verwachte opbrengst per dag</h2></div>
+      <div id="pvDailySummary" class="day-summary"></div>
+    </section>
+  </section>
+  <section id="daTrendPane" class="app-pane" hidden>
+    <div class="settings">
+      <h2>DA Price Trend · België en CWE-marktdrivers</h2>
+      <div class="form-grid">
+        <label class="field">TTF-gasprijs (€/MWh)<input id="daGasPrice" type="number" min="0" step="any"></label>
+        <label class="field">ETS CO₂-prijs (€/ton)<input id="daEtsPrice" type="number" min="0" step="any"></label>
+        <label class="field">Kalibratievenster<select id="daCalibrationDays">
+          <option value="30">30 dagen</option><option value="90">90 dagen</option>
+          <option value="180">180 dagen</option><option value="365">365 dagen</option>
+        </select></label>
+      </div>
+      <label class="check"><input id="daForecastEnabled" type="checkbox"> Gebruik de 72-uurs DA-prijsraming in de MILP (Energy Knights retailtarief)</label>
+      <div class="settings-actions">
+        <button type="button" class="primary" onclick="refreshDaForecast()">Ververs prijs- en weerforecast</button>
+        <button type="button" onclick="calibrateDaModel()">Kalibreer model</button>
+        <button type="button" onclick="saveDaConfig()">Instellingen opslaan</button>
+      </div>
+      <p class="hint">Forecast is een deterministische NumPy Ridge-regressie op Belgische EPEX-prijzen en CWE-weerdrijvers; zonder minstens 14 historische prijsdagen wordt de merit-orderheuristiek gebruikt. Gepubliceerde Belgische kwartierprijzen overschrijven steeds de modelraming. Modelprijzen zijn schattingen, geen officiële EUPHEMIA-uitkomsten; MAE en R² zijn fit-metrics op de kalibratieset, geen onafhankelijke validatie.</p>
+    </div>
+    <section class="chart-panel plan-panel">
+      <div class="chart-head"><h2>Modelstatus en nauwkeurigheid</h2></div>
+      <div id="daModelBadges" class="day-summary"></div>
+      <p id="daForecastStatus" class="hint">Forecast wordt geladen wanneer dit paneel wordt geopend.</p>
+    </section>
+    <section class="chart-panel">
+      <div class="chart-head"><h2>Belgische EPEX · voorspelling en gepubliceerde prijs</h2><span class="legend">€/MWh · gestippeld = model · doorgetrokken = officiële prijs</span></div>
+      <div class="chart-box"><canvas id="daPriceChart"></canvas></div>
+    </section>
+    <section class="chart-panel">
+      <div class="chart-head"><h2>CWE-weerdrijvers</h2><span class="legend">Wind-capaciteitsfactor · instraling · temperatuur</span></div>
+      <div class="chart-box"><canvas id="daWeatherChart"></canvas></div>
+    </section>
+    <section class="chart-panel plan-panel">
+      <div class="chart-head"><h2>Dagelijkse arbitragevensters</h2></div>
+      <div class="optimizer-table-wrap"><table><thead><tr>
+        <th>Dag</th><th>Minimum €/MWh</th><th>Gemiddeld €/MWh</th><th>Maximum €/MWh</th><th>Spread €/MWh</th><th>Goedkoopste 3u laden</th><th>Duurste 3u ontladen</th>
+      </tr></thead><tbody id="daDailyRows"></tbody></table></div>
+    </section>
+  </section>
+  <section id="optimizerPane" class="app-pane" hidden>
+    <section class="chart-panel plan-panel">
+      <div class="chart-head"><h2>Solver en modelgrootte</h2></div>
+      <p class="hint" id="optimizerStatus">De optimalisatiegegevens verschijnen na de eerste berekening.</p>
+      <div id="optimizerParameters" class="day-summary"></div>
+      <div id="optimizerEquations" class="optimizer-equations"></div>
+    </section>
+    <section class="chart-panel">
+      <div class="chart-head"><h2>Doelfunctie · kostenbijdrage</h2><span class="legend">Euro per optimalisatie</span></div>
+      <div class="chart-box"><canvas id="optimizerCostChart"></canvas></div>
+    </section>
+    <section class="chart-panel plan-panel">
+      <div class="chart-head"><h2>Alle kwartierinputs en beslissingen</h2></div>
+      <p class="hint">Toont per interval de voorspelling, tarieven, laad-/ontlaadbeslissing, netstromen en berekende SoC/energie.</p>
+      <div class="optimizer-table-wrap"><table class="optimizer-table"><thead><tr>
+        <th>Tijd</th><th>Verbruik kW</th><th>PV kW</th><th>Buitentemp °C</th><th>EV kW</th><th>Verwarming kW</th><th>PV-afregeling kW</th><th>Afnameprijs €/kWh</th><th>Injectieprijs €/kWh</th>
+        <th>Laden kW</th><th>Ontladen kW</th><th>Netladen kW</th><th>Batterij-injectie kW</th><th>Net batterij kW</th><th>Import kW</th><th>Export kW</th><th>Energie kWh</th><th>SoC %</th><th>Netlaadmarge €/kWh</th><th>Injectiemarge €/kWh</th><th>Injectie toegestaan</th>
+      </tr></thead><tbody id="optimizerQuarterRows"></tbody></table></div>
+    </section>
+  </section>
+</main>
+<script>
+if(typeof Chart!=='undefined')Chart.defaults.datasets.line.borderWidth=1;
+let charts={main:null,battery:null,optimizer:null,daPrice:null,daWeather:null};
+let pvFiveDayChart=null;
+let pvForecastLoaded=false;
+let daForecastLoaded=false;
+let fluviusSourceUrl='';
+let resolvedMunicipality='';
+let resolvedPostalCode='';
+let settingsMap=null;
+let pvMarker=null;
+let pvAzimuth=148;
+let suppressMapClick=false;
+let saveStatusTimer=null;
+let solarLatitude=50.958;
+let solarLongitude=3.596;
+
+function calculateSolarElevation(timestamp,latitude=solarLatitude,longitude=solarLongitude){
+  const date=new Date(timestamp);
+  if(!Number.isFinite(date.getTime()))return null;
+  const utcHours=date.getUTCHours()+date.getUTCMinutes()/60+date.getUTCSeconds()/3600;
+  const start=new Date(Date.UTC(date.getUTCFullYear(),0,0));
+  const dayOfYear=Math.floor((date-start)/86400000);
+  const dayAngle=2*Math.PI/365*(dayOfYear-1+(utcHours-12)/24);
+  const equationOfTime=229.18*(0.000075+0.001868*Math.cos(dayAngle)-0.032077*Math.sin(dayAngle)-0.014615*Math.cos(2*dayAngle)-0.040849*Math.sin(2*dayAngle));
+  const declination=0.006918-0.399912*Math.cos(dayAngle)+0.070257*Math.sin(dayAngle)-0.006758*Math.cos(2*dayAngle)+0.000907*Math.sin(2*dayAngle)-0.002697*Math.cos(3*dayAngle)+0.00148*Math.sin(3*dayAngle);
+  const trueSolarMinutes=(utcHours*60+equationOfTime+4*longitude)%1440;
+  const hourAngle=Math.radians?Math.radians(trueSolarMinutes/4-180):((trueSolarMinutes/4-180)*Math.PI/180);
+  const latitudeRadians=latitude*Math.PI/180;
+  const cosZenith=Math.sin(latitudeRadians)*Math.sin(declination)+Math.cos(latitudeRadians)*Math.cos(declination)*Math.cos(hourAngle);
+  return Math.asin(Math.max(-1,Math.min(1,cosZenith)))*180/Math.PI;
+}
+const compassPoints=['N','NNO','NO','ONO','O','OZO','ZO','ZZO','Z','ZZW','ZW','WZW','W','WNW','NW','NNW'];
+const azimuthPivot={x:60,y:34};
+const chartVisibilityStorageKey='solis-ems-chart-visibility-v1';
+function readChartVisibility(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(chartVisibilityStorageKey)||'{}');
+    return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
+  }catch(error){
+    console.warn('Grafiekvoorkeuren konden niet uit localStorage worden gelezen.',error);
+    return {};
+  }
+}
+function saveChartVisibility(chartId,chart){
+  try{
+    const saved=readChartVisibility();
+    saved[chartId]=Object.fromEntries(chart.data.datasets.map((dataset,index)=>[
+      dataset.label,chart.isDatasetVisible(index)
+    ]));
+    localStorage.setItem(chartVisibilityStorageKey,JSON.stringify(saved));
+  }catch(error){
+    console.warn('Grafiekvoorkeuren konden niet in localStorage worden opgeslagen.',error);
+  }
+}
+function restoreChartVisibility(chartId,chart){
+  const saved=readChartVisibility()[chartId];
+  if(!saved||typeof saved!=='object')return;
+  chart.data.datasets.forEach((dataset,index)=>{
+    if(typeof saved[dataset.label]==='boolean'){
+      chart.setDatasetVisibility(index,saved[dataset.label]);
+    }
+  });
+  chart.update('none');
+}
+function persistentLegend(chartId){
+  return {
+    labels:{color:'#becbdd',boxWidth:18},
+    onClick(event,item,legend){
+      if(!Number.isInteger(item.datasetIndex))return;
+      const chart=legend.chart,index=item.datasetIndex;
+      chart.setDatasetVisibility(index,!chart.isDatasetVisible(index));
+      chart.update();
+      saveChartVisibility(chartId,chart);
+    }
+  };
+}
+function normalizeAzimuth(value){
+  const azimuth=((value+180)%360+360)%360-180;
+  return azimuth===-180?180:azimuth;
+}
+function compassLabel(azimuth){
+  return compassPoints[Math.round((((azimuth%360)+360)%360)/22.5)%16];
+}
+function azimuthMarkerHtml(){
+  return `<div class="pv-t" id="pvT">
+    <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+      <line class="pv-t-bar" x1="18" y1="34" x2="102" y2="34"></line>
+      <line class="pv-t-leg" x1="60" y1="34" x2="60" y2="96"></line>
+      <circle class="pv-t-pivot" cx="60" cy="34" r="4"></circle>
+    </svg>
+    <div class="pv-t-handle" id="pvTHandle" title="Sleep om de azimut te draaien"></div>
+  </div>`;
+}
+function setAzimuth(value){
+  const azimuth=normalizeAzimuth(value);
+  if(!Number.isFinite(azimuth))return;
+  pvAzimuth=azimuth;
+  const rotating=pvMarker?.getElement()?.querySelector('#pvT');
+  if(rotating)rotating.style.transform=`rotate(${azimuth-180}deg)`;
+  const readout=document.querySelector('#azimuthReadout');
+  if(readout)readout.textContent=`${Math.round(azimuth)}° ${compassLabel(azimuth)}`;
+  const select=document.querySelector('#azimuthStringSelect');
+  const rows=[...document.querySelectorAll('#pvStringRows tr')];
+  const row=select&&select.value!==''?rows[Number(select.value)]:undefined;
+  if(row){
+    const input=row.querySelector('.pvAzimuth');
+    if(input)input.value=Math.round(azimuth*10)/10;
+  }
+}
+function setCoordinateInputs(latitude,longitude){
+  document.querySelector('#latitude').value=Number(latitude).toFixed(6);
+  document.querySelector('#longitude').value=Number(longitude).toFixed(6);
+}
+function bindAzimuthHandle(){
+  const icon=pvMarker?.getElement();
+  const handle=icon?.querySelector('#pvTHandle');
+  if(!handle)return;
+  const start=event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    const move=moveEvent=>{
+      moveEvent.preventDefault();
+      const rect=icon.getBoundingClientRect();
+      const dx=moveEvent.clientX-(rect.left+azimuthPivot.x);
+      const dy=moveEvent.clientY-(rect.top+azimuthPivot.y);
+      if(Math.hypot(dx,dy)<8)return;
+      setAzimuth(Math.atan2(dx,-dy)*180/Math.PI);
+    };
+    const end=()=>{
+      suppressMapClick=true;
+      setTimeout(()=>{suppressMapClick=false;},0);
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',end);
+      window.removeEventListener('pointercancel',end);
+    };
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',end);
+    window.addEventListener('pointercancel',end);
+  };
+  handle.addEventListener('pointerdown',start);
+  ['mousedown','touchstart','click'].forEach(type=>handle.addEventListener(type,event=>event.stopPropagation()));
+}
+function initSettingsMap(latitude,longitude){
+  if(settingsMap)return;
+  const container=document.querySelector('#pvMap');
+  if(typeof L==='undefined'){
+    container.textContent='De kaart kon niet geladen worden. Controleer je internetverbinding; de coördinaten en azimutvelden blijven bruikbaar.';
+    container.classList.add('map-unavailable');
+    return;
+  }
+  const center=[Number.isFinite(latitude)?latitude:50.958,Number.isFinite(longitude)?longitude:3.596];
+  container.replaceChildren();
+  container.classList.remove('map-unavailable');
+  settingsMap=L.map(container,{center,zoom:19,scrollWheelZoom:false});
+  const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+    maxZoom:20,attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics'
+  });
+  const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:20,attribution:'© OpenStreetMap-bijdragers'
+  });
+  satellite.addTo(settingsMap);
+  L.control.layers({'Satelliet':satellite,'OpenStreetMap':streets},{},{position:'topright',collapsed:false}).addTo(settingsMap);
+  L.control.scale({imperial:false,position:'bottomleft'}).addTo(settingsMap);
+  const compass=L.control({position:'bottomright'});
+  compass.onAdd=()=>{const div=L.DomUtil.create('div','map-compass');div.textContent='N ↑';return div;};
+  compass.addTo(settingsMap);
+  pvMarker=L.marker(center,{
+    draggable:true,
+    autoPan:true,
+    bubblingMouseEvents:false,
+    icon:L.divIcon({className:'pv-t-marker',html:azimuthMarkerHtml(),iconSize:[120,120],iconAnchor:[azimuthPivot.x,azimuthPivot.y]})
+  }).addTo(settingsMap);
+  pvMarker.on('drag dragend',()=>{
+    const point=pvMarker.getLatLng();
+    setCoordinateInputs(point.lat,point.lng);
+  });
+  settingsMap.on('click',event=>{
+    if(suppressMapClick){suppressMapClick=false;return;}
+    pvMarker.setLatLng(event.latlng);
+    setCoordinateInputs(event.latlng.lat,event.latlng.lng);
+  });
+  bindAzimuthHandle();
+  setAzimuth(pvAzimuth);
+}
+function applyCoordinateInputsToMap(){
+  const latitude=Number(document.querySelector('#latitude').value);
+  const longitude=Number(document.querySelector('#longitude').value);
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
+  if(!settingsMap){initSettingsMap(latitude,longitude);return;}
+  pvMarker?.setLatLng([latitude,longitude]);
+  settingsMap.setView([latitude,longitude]);
+}
+function refreshAzimuthStringOptions(){
+  const select=document.querySelector('#azimuthStringSelect');
+  const previous=select.value;
+  const rows=[...document.querySelectorAll('#pvStringRows tr')];
+  select.replaceChildren();
+  rows.forEach((row,index)=>{
+    const option=document.createElement('option');
+    option.value=String(index);
+    option.textContent=row.querySelector('.pvName').value.trim()||`PV-string ${index+1}`;
+    select.append(option);
+  });
+  if(!rows.length){
+    const option=document.createElement('option');
+    option.value='';
+    option.textContent='Voeg eerst een PV-string toe';
+    select.append(option);
+  }else if(previous!==''&&Number(previous)<rows.length){
+    select.value=previous;
+  }
+  syncAzimuthToolFromSelectedRow();
+}
+function syncAzimuthToolFromSelectedRow(){
+  const select=document.querySelector('#azimuthStringSelect');
+  if(!select||select.value==='')return;
+  const row=[...document.querySelectorAll('#pvStringRows tr')][Number(select.value)];
+  const raw=row?.querySelector('.pvAzimuth')?.value;
+  if(raw===''||raw===undefined)return;
+  const value=Number(raw);
+  if(Number.isFinite(value))setAzimuth(value);
+}
+function showPane(paneId,button){
+  document.querySelectorAll('.app-pane').forEach(pane=>pane.hidden=pane.id!==paneId);
+  document.querySelectorAll('.app-nav button').forEach(navButton=>navButton.classList.toggle('active',navButton===button));
+  if(paneId==='settingsPane')settingsMap?.invalidateSize();
+  if(paneId==='dashboardPane'){
+    charts.main?.resize();
+    charts.battery?.resize();
+  }
+  if(paneId==='pvForecastPane'&&!pvForecastLoaded)loadPvForecast();
+  if(paneId==='daTrendPane'){
+    loadDaConfig();
+    if(!daForecastLoaded)loadDaForecast();
+  }
+  if(paneId==='optimizerPane'&&charts.optimizer)charts.optimizer.resize();
+  if(paneId==='daTrendPane'){
+    charts.daPrice?.resize();
+    charts.daWeather?.resize();
+  }
+}
+function show(data){
+  const s=data.state,f=data.forecast,p=data.schedule;
+  document.querySelector('#soc').innerHTML=`${s.soc_percent.toFixed(1)}<span class="unit"> %</span>`;
+  document.querySelector('#pv').innerHTML=`${s.pv_kw.toFixed(2)}<span class="unit"> kW</span>`;
+  document.querySelector('#load').innerHTML=`${s.load_kw.toFixed(2)}<span class="unit"> kW</span>`;
+  document.querySelector('#setpoint').innerHTML=`${p.battery_kw[0].toFixed(2)}<span class="unit"> kW</span>`;
+  const gridFlow=s.grid_kw>=0?'afname':'injectie';
+  document.querySelector('#grid').innerHTML=`${Math.abs(s.grid_kw).toFixed(2)}<span class="unit"> kW ${gridFlow}</span>`;
+  document.querySelector('#solver').textContent=p.source==='self-use'?'SELF-USE':'MILP';
+  document.querySelector('#mode').textContent=s.mode;
+  const multiDay=f.timestamps.length>96;
+  const labels=f.timestamps.map(t=>new Date(t).toLocaleString('nl-BE',multiDay
+    ? {weekday:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'}
+    : {hour:'2-digit',minute:'2-digit'}));
+  document.querySelector('#planningHorizonTitle').textContent=
+    `Verbruik, SoC, netstromen en tarieven · ${(f.timestamps.length/4).toFixed(0)} uur`;
+  const minimumTradeSoc=data.minimum_trade_soc_percent??p.optimizer_details?.parameters?.minimum_soc_percent??0;
+  const minimumHomeSoc=data.minimum_home_soc_percent??p.optimizer_details?.parameters?.minimum_home_soc_percent??p.optimizer_details?.parameters?.configured_minimum_soc_percent??0;
+  const minimumSocLabel=p.source==='self-use'?'Min. SoC':'Min. trade-SoC';
+  const estimatedPrices=f.estimated_price?.length===f.timestamps.length
+    ? f.estimated_price
+    : Array(f.timestamps.length).fill(false);
+  const priceAvailable=f.price_available?.length===f.timestamps.length
+    ? f.price_available
+    : Array(f.timestamps.length).fill(true);
+  const negativePriceStyle=color=>({
+    pointRadius:context=>Number.isFinite(context.raw)&&context.raw<0?4:0,
+    pointBackgroundColor:'#ff334f',pointBorderColor:'#fff',
+    segment:{borderColor:context=>context.p0.parsed.y<0||context.p1.parsed.y<0?'#ff334f':color}
+  });
+  const priceDatasets=estimatedPrices.some(Boolean)
+    ? [
+      {label:'Energy Knights afname (officieel)',data:f.import_price_eur_kwh.map((value,i)=>!priceAvailable[i]||estimatedPrices[i]?null:value),borderColor:'#ff6f91',yAxisID:'price',tension:.2,...negativePriceStyle('#ff6f91')},
+      {label:'Energy Knights afname (schatting)',data:f.import_price_eur_kwh.map((value,i)=>priceAvailable[i]&&estimatedPrices[i]?value:null),borderColor:'#ff6f91',borderDash:[6,5],yAxisID:'price',tension:.2,...negativePriceStyle('#ff6f91')},
+      {label:'Energy Knights injectie (officieel)',data:f.export_price_eur_kwh.map((value,i)=>!priceAvailable[i]||estimatedPrices[i]?null:value),borderColor:'#e47bff',yAxisID:'price',tension:.2,...negativePriceStyle('#e47bff')},
+      {label:'Energy Knights injectie (schatting)',data:f.export_price_eur_kwh.map((value,i)=>priceAvailable[i]&&estimatedPrices[i]?value:null),borderColor:'#e47bff',borderDash:[6,5],yAxisID:'price',tension:.2,...negativePriceStyle('#e47bff')}
+    ]
+    : [
+      {label:'Energy Knights afname (€/kWh)',data:f.import_price_eur_kwh.map((value,i)=>priceAvailable[i]?value:null),borderColor:'#ff6f91',yAxisID:'price',tension:.2,...negativePriceStyle('#ff6f91')},
+      {label:'Energy Knights injectie (€/kWh)',data:f.export_price_eur_kwh.map((value,i)=>priceAvailable[i]?value:null),borderColor:'#e47bff',yAxisID:'price',tension:.2,...negativePriceStyle('#e47bff')}
+    ];
+  const mainDatasets=[
+    {label:'Huisverbruik',data:f.load_kw,borderColor:'#5ba8ff',pointRadius:0,tension:.25},
+    {label:'SoC (%)',data:p.soc_percent,borderColor:'#bd8cff',pointRadius:0,yAxisID:'soc',tension:.2},
+    {label:`${minimumSocLabel} (${minimumTradeSoc.toFixed(1)}%)`,data:Array(p.soc_percent.length).fill(minimumTradeSoc),borderColor:'#bd8cff',borderDash:[6,5],pointRadius:0,yAxisID:'soc',tension:0},
+    {label:`Min. huis-SoC (${minimumHomeSoc.toFixed(1)}%)`,data:Array(p.soc_percent.length).fill(minimumHomeSoc),borderColor:'#5ba8ff',borderDash:[3,5],pointRadius:0,yAxisID:'soc',tension:0},
+    {label:'Netimport (kW)',data:p.import_kw,borderColor:'#ff3f31',pointRadius:0,tension:.2},
+    {label:'Netinjectie (kW)',data:p.export_kw,borderColor:'#42d392',pointRadius:0,tension:.2},
+    ...priceDatasets
+  ];
+  const monthlyPeakKw=data.current_monthly_peak_kw||0;
+  const monthlyPeakLabel=monthlyPeakKw>0
+    ? `Gemeten maandpiek (${monthlyPeakKw.toFixed(2)} kW)`
+    : 'Gemeten maandpiek (nog geen volledig kwartier)';
+  const optimizerQuarters=p.optimizer_details?.quarters;
+  const batteryCharge=optimizerQuarters?.length===p.battery_kw.length
+    ? optimizerQuarters.map(quarter=>quarter.charge_kw)
+    : p.battery_kw.map(value=>Math.max(0,value));
+  const batteryDischarge=optimizerQuarters?.length===p.battery_kw.length
+    ? optimizerQuarters.map(quarter=>quarter.discharge_kw)
+    : p.battery_kw.map(value=>Math.max(0,-value));
+  const batteryDatasets=[
+    {label:'PV-vermogen',data:f.pv_kw,borderColor:'#ffbd59',pointRadius:0,tension:.25},
+    {label:'Huisverbruik',data:f.load_kw,borderColor:'#5ba8ff',pointRadius:0,tension:.25},
+    {label:'Batterij laden'   ,data:batteryCharge   ,borderColor:'#ff6f91',pointRadius:0,tension:.15},
+    {label:'Batterij ontladen',data:batteryDischarge,borderColor:'#42d392',pointRadius:0,tension:.15},
+    {label:monthlyPeakLabel,data:Array(p.battery_kw.length).fill(monthlyPeakKw||null),borderColor:'#ff6f91',borderDash:[7,5],pointRadius:0,tension:0},
+    {label:`Fluvius-minimumvloer (${(data.capacity_peak_floor_kw||0).toFixed(2)} kW)`,data:Array(p.battery_kw.length).fill(data.capacity_peak_floor_kw||0),borderColor:'#bd8cff',borderDash:[3,5],pointRadius:0,tension:0}
+  ];
+  if(f.temperature_c?.length===f.timestamps.length){
+    batteryDatasets.push({
+      label:'Buitentemperatuur (°C)',data:f.temperature_c,borderColor:'#93a5ba',
+      pointRadius:0,borderDash:[3,4],tension:.2,yAxisID:'temperature'
+    });
+  }
+  const solarElevation=f.timestamps.map(timestamp=>{
+    const elevation=calculateSolarElevation(timestamp);
+    return Math.max(0,elevation);
+  });
+  batteryDatasets.push({
+    label:'Stand van de zon (° hoogte)',data:solarElevation,borderColor:'#FFD400',
+    borderWidth:3,pointRadius:0,tension:.2,yAxisID:'solar'
+  });
+  if(p.pv_curtail_kw?.some(value=>value>0)){
+    batteryDatasets.push({label:'PV-afregeling bij negatieve injectieprijs',data:p.pv_curtail_kw,borderColor:'#ff4057',borderDash:[4,3],pointRadius:0,tension:.15});
+  }
+  if(typeof Chart==='undefined'){
+    drawFallbackChart('#chart',mainDatasets);
+    drawFallbackChart('#batteryChart',batteryDatasets);
+  }else{
+    [charts.main,charts.battery,charts.optimizer].forEach(instance=>instance?.destroy());
+    charts.main=new Chart(document.querySelector('#chart'),{
+        type:'line'
+      , data:{labels,datasets:mainDatasets}
+      , options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          interaction:{
+            mode:'index',
+            intersect:false
+          }
+          , plugins:{legend:persistentLegend('chart')}
+          , scales:{
+               x:{ticks:{color:'#93a5ba',maxTicksLimit:12},grid:{color:'#25354a'}}
+              ,y:{  beginAtZero:true
+                  , title:{display:true,text:'kW',color:'#93a5ba'}
+                  , ticks:{color:'#93a5ba'}
+                  , grid:{color:'#25354a'}}
+              ,soc:{axis:'y',position:'right',min:0,max:100,title:{display:true,text:'SoC %',color:'#bd8cff'},ticks:{color:'#bd8cff'},grid:{drawOnChartArea:false}},price:{axis:'y',type:'linear',position:'right',display:true,title:{display:true,text:'€/kWh',color:'#ff6f91'},ticks:{color:'#ff6f91',callback:value=>Number(value).toFixed(2)},grid:{drawOnChartArea:false}}}}
+    });
+    restoreChartVisibility('chart',charts.main);
+    charts.battery=new Chart(document.querySelector('#batteryChart'),{
+      type:'line',data:{labels,datasets:batteryDatasets},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:persistentLegend('batteryChart')},scales:{x:{ticks:{color:'#93a5ba',maxTicksLimit:12},grid:{color:'#25354a'}},y:{beginAtZero:true,title:{display:true,text:'kW',color:'#93a5ba'},ticks:{color:'#93a5ba'},grid:{color:'#25354a'}},temperature:{axis:'y',position:'right',display:batteryDatasets.some(series=>series.yAxisID==='temperature'),title:{display:true,text:'°C',color:'#93a5ba'},ticks:{color:'#93a5ba'},grid:{drawOnChartArea:false}},solar:{axis:'y',position:'right',min:0,max:90,display:true,title:{display:true,text:'Zonhoogte (°)',color:'#FFD400'},ticks:{color:'#FFD400'},grid:{drawOnChartArea:false}}}}
+    });
+    restoreChartVisibility('batteryChart',charts.battery);
+  }
+  const warnings=data.warnings||[];
+  if(typeof Chart==='undefined')warnings.unshift('Chart.js niet bereikbaar; relatieve trends worden getoond.');
+  const noticeNode=document.querySelector('#notice');
+  noticeNode.textContent=`Bron: ${f.source} · ${warnings.join(' | ')}`;
+  const hasNegativePrices=f.import_price_eur_kwh.some(price=>price<0)||f.export_price_eur_kwh.some(price=>price<0);
+  noticeNode.className='notice-bar'+(hasNegativePrices?' danger':warnings.length?' warning':'');
+  renderPlan(p.plan_explanations||[],s.timestamp);
+  renderOptimizer(p.optimizer_details,data);
+}
+function drawFallbackChart(selector,datasets){
+  const canvas=document.querySelector(selector),ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+  canvas.width=rect.width*ratio;canvas.height=rect.height*ratio;ctx.scale(ratio,ratio);ctx.clearRect(0,0,rect.width,rect.height);
+  const allValues=datasets.flatMap(series=>series.data),min=Math.min(0,...allValues),max=Math.max(0,...allValues),range=max-min||1;
+  datasets.forEach(series=>{
+    const values=series.data;
+    ctx.beginPath();ctx.strokeStyle=series.borderColor;ctx.lineWidth=1;
+    let drawing=false;
+    values.forEach((value,i)=>{
+      if(!Number.isFinite(value)){drawing=false;return;}
+      const x=42+i*(rect.width-54)/(values.length-1),y=rect.height-18-(value-min)/range*(rect.height-42);
+      drawing?ctx.lineTo(x,y):ctx.moveTo(x,y);drawing=true;
+    });
+    ctx.stroke();
+  });
+}
+async function loadPvForecast(force=false){
+  if(pvForecastLoaded&&!force)return;
+  const source=document.querySelector('#pvForecastSource');
+  source.textContent='PV- en temperatuurvoorspelling wordt opgehaald…';
+  try{
+    const response=await fetch('/api/forecast/pv-five-days');
+    const data=await response.json();
+    if(!response.ok)throw Error(data.detail||response.statusText);
+    renderPvForecast(data);
+    source.textContent=`Bron: ${data.source} · per uur · temperatuurcorrectie op basis van GTI en luchttemperatuur.`;
+    pvForecastLoaded=true;
+  }catch(error){
+    document.querySelector('#pvForecastSource').textContent=error.message;
+  }
+}
+function renderPvForecast(data){
+  const labels=data.timestamps.map(timestamp=>new Date(timestamp).toLocaleString('nl-BE',{
+    weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit'
+  }));
+  if(pvFiveDayChart){pvFiveDayChart.destroy();pvFiveDayChart=null;}
+  if(typeof Chart==='undefined'){
+    drawFallbackChart('#pvFiveDayChart',[
+      {label:'PV-vermogen',data:data.pv_kw,borderColor:'#ffbd59'}
+    ]);
+  }else{
+    pvFiveDayChart=new Chart(document.querySelector('#pvFiveDayChart'),{
+      type:'line',
+      data:{labels,datasets:[
+        {label:'Verwachte PV-opbrengst (kW)',data:data.pv_kw,borderColor:'#ffbd59',pointRadius:0,tension:.25},
+        {label:'Luchttemperatuur (°C)',data:data.temperature_c,borderColor:'#5ba8ff',pointRadius:0,tension:.25,yAxisID:'temperature'}
+      ]},
+      options:{
+        responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:persistentLegend('pvFiveDayChart')},
+        scales:{
+          x:{ticks:{color:'#93a5ba',maxTicksLimit:15},grid:{color:'#25354a'}},
+          y:{title:{display:true,text:'PV (kW)',color:'#ffbd59'},ticks:{color:'#ffbd59'},grid:{color:'#25354a'}},
+          temperature:{position:'right',title:{display:true,text:'Luchttemperatuur (°C)',color:'#5ba8ff'},ticks:{color:'#5ba8ff'},grid:{drawOnChartArea:false}}
+        }
+      }
+    });
+    restoreChartVisibility('pvFiveDayChart',pvFiveDayChart);
+  }
+  const days=new Map();
+  data.timestamps.forEach((timestamp,index)=>{
+    const dateKey=timestamp.slice(0,10);
+    if(!days.has(dateKey)){
+      days.set(dateKey,{
+        date:new Date(timestamp),energyKwh:0,
+        minTemperature:data.temperature_c[index],maxTemperature:data.temperature_c[index]
+      });
+    }
+    const day=days.get(dateKey);
+    day.energyKwh+=data.pv_kw[index];
+    day.minTemperature=Math.min(day.minTemperature,data.temperature_c[index]);
+    day.maxTemperature=Math.max(day.maxTemperature,data.temperature_c[index]);
+  });
+  const summary=document.querySelector('#pvDailySummary');
+  summary.replaceChildren();
+  days.forEach(day=>{
+    const card=document.createElement('article');
+    card.className='day-card';
+    const date=document.createElement('strong');
+    date.textContent=day.date.toLocaleDateString('nl-BE',{weekday:'short',day:'2-digit',month:'short'});
+    const energy=document.createElement('span');
+    energy.textContent=`${day.energyKwh.toFixed(1)} kWh verwacht`;
+    const temperature=document.createElement('small');
+    temperature.textContent=`Lucht ${day.minTemperature.toFixed(1)}–${day.maxTemperature.toFixed(1)} °C`;
+    card.append(date,energy,temperature);
+    summary.append(card);
+  });
+}
+async function loadDaConfig(){
+  try{
+    const response=await fetch('/api/forecast/config');
+    const config=await response.json();
+    if(!response.ok)throw Error(config.detail||response.statusText);
+    document.querySelector('#daGasPrice').value=config.ttf_gas_eur_mwh;
+    document.querySelector('#daEtsPrice').value=config.ets_co2_eur_ton;
+    document.querySelector('#daCalibrationDays').value=config.da_calibration_window_days;
+    document.querySelector('#daForecastEnabled').checked=config.da_price_forecast_enabled;
+  }catch(error){
+    document.querySelector('#daForecastStatus').textContent=error.message;
+  }
+}
+function collectDaConfig(){
+  return {
+    ttf_gas_eur_mwh:Number(document.querySelector('#daGasPrice').value),
+    ets_co2_eur_ton:Number(document.querySelector('#daEtsPrice').value),
+    da_calibration_window_days:Number(document.querySelector('#daCalibrationDays').value),
+    da_price_forecast_enabled:document.querySelector('#daForecastEnabled').checked
+  };
+}
+async function saveDaConfig(){
+  const status=document.querySelector('#daForecastStatus');
+  try{
+    const response=await fetch('/api/forecast/config',{
+      method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(collectDaConfig())
+    });
+    const result=await response.json();
+    if(!response.ok)throw Error(result.detail||response.statusText);
+    status.textContent='DA-forecasterinstellingen opgeslagen.';
+    return true;
+  }catch(error){
+    status.textContent=error.message;
+    return false;
+  }
+}
+async function refreshDaForecast(){
+  if(!await saveDaConfig())return;
+  await loadDaForecast(true);
+}
+async function calibrateDaModel(){
+  if(!await saveDaConfig())return;
+  const status=document.querySelector('#daForecastStatus');
+  status.textContent='Modelkalibratie bezig: historische EPEX-prijzen en Open-Meteo-archief worden opgehaald…';
+  try{
+    const response=await fetch('/api/forecast/calibrate',{method:'POST'});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.detail||response.statusText);
+    renderDaModel(result.model);
+    status.textContent=result.model.message||result.model.status;
+    daForecastLoaded=false;
+    await loadDaForecast(true);
+  }catch(error){
+    status.textContent=error.message;
+  }
+}
+async function loadDaForecast(force=false){
+  if(daForecastLoaded&&!force)return;
+  const status=document.querySelector('#daForecastStatus');
+  status.textContent='72-uurs weer- en prijsgegevens worden opgehaald…';
+  try{
+    const response=await fetch(`/api/forecast/da-trend${force?'?force=true':''}`);
+    const data=await response.json();
+    if(!response.ok)throw Error(data.detail||response.statusText);
+    if(data.rows.length!==288)throw Error(`Verwacht 288 kwartieren, kreeg ${data.rows.length}`);
+    renderDaModel(data.model);
+    renderDaForecast(data.rows,data.refreshed_at,data.warning,data.official_price_source);
+    daForecastLoaded=true;
+  }catch(error){
+    status.textContent=error.message;
+  }
+}
+function renderDaModel(model){
+  const container=document.querySelector('#daModelBadges');
+  container.replaceChildren();
+  const formatMetric=value=>Number.isFinite(value)?`${value.toFixed(2)} €/MWh`:'—';
+  const updated=model.last_updated
+    ? new Date(model.last_updated).toLocaleString('nl-BE',{timeZone:'Europe/Brussels'})
+    : 'Nog niet gekalibreerd';
+  [
+    ['Model',model.status],
+    ['MAE',formatMetric(model.mae_eur_mwh)],
+    ['R²',Number.isFinite(model.r2)?model.r2.toFixed(3):'—'],
+    ['Laatst bijgewerkt',updated]
+  ].forEach(([label,value])=>{
+    const card=document.createElement('article');
+    card.className='day-card';
+    const heading=document.createElement('strong');
+    heading.textContent=label;
+    const detail=document.createElement('span');
+    detail.textContent=value;
+    card.append(heading,detail);
+    container.append(card);
+  });
+}
+function daTimeMarkerPlugin(rows){
+  const currentIndex=Math.max(0,rows.findIndex(row=>Date.parse(row.timestamp)>=Date.now()));
+  return {
+    id:`da-time-markers-${Math.random().toString(36).slice(2)}`,
+    afterDatasetsDraw(chart){
+      const {ctx,chartArea,scales}=chart;
+      if(!chartArea||!scales.x)return;
+      const dates=new Set();
+      ctx.save();
+      rows.forEach((row,index)=>{
+        const day=row.timestamp.slice(0,10);
+        const isBoundary=index>0&&!dates.has(day);
+        dates.add(day);
+        if(!isBoundary&&index!==currentIndex)return;
+        const x=scales.x.getPixelForValue(index);
+        ctx.beginPath();
+        ctx.setLineDash(index===currentIndex?[4,4]:[]);
+        ctx.strokeStyle=index===currentIndex?'#ffbd59':'#60758d';
+        ctx.moveTo(x,chartArea.top);
+        ctx.lineTo(x,chartArea.bottom);
+        ctx.stroke();
+        if(index===currentIndex){
+          ctx.fillStyle='#ffbd59';
+          ctx.font='11px system-ui';
+          ctx.fillText('Nu',x+4,chartArea.top+12);
+        }
+      });
+      ctx.restore();
+    }
+  };
+}
+function renderDaForecast(rows,refreshedAt,warning,officialPriceSource){
+  const labels=rows.map(row=>new Date(row.timestamp).toLocaleString('nl-BE',{
+    timeZone:'Europe/Brussels',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
+  }));
+  const markerPlugin=daTimeMarkerPlugin(rows);
+  charts.daPrice?.destroy();
+  charts.daWeather?.destroy();
+  if(typeof Chart!=='undefined'){
+    charts.daPrice=new Chart(document.querySelector('#daPriceChart'),{
+      type:'line',
+      data:{labels,datasets:[
+        {label:'Modelraming · ongepubliceerde kwartieren',data:rows.map(row=>row.official_epex_eur_mwh===null?row.predicted_eur_mwh:null),borderColor:'#ffbd59',borderDash:[6,5],pointRadius:0,tension:.15,spanGaps:false,segment:{borderColor:context=>context.p1.parsed.y<0?'#ff4057':undefined}},
+        {label:'Officiële Belgische EPEX',data:rows.map(row=>row.official_epex_eur_mwh),borderColor:'#42d392',pointRadius:0,tension:0,spanGaps:false,borderWidth:1,segment:{borderColor:context=>context.p1.parsed.y<0?'#ff4057':undefined}}
+      ]},
+      options:{
+        responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:persistentLegend('daPriceChart')},
+        scales:{
+          x:{ticks:{color:'#93a5ba',maxTicksLimit:18},grid:{color:'#25354a'}},
+          y:{title:{display:true,text:'€/MWh',color:'#93a5ba'},ticks:{color:'#93a5ba'},grid:{color:'#25354a'}}
+        }
+      },
+      plugins:[markerPlugin]
+    });
+    restoreChartVisibility('daPriceChart',charts.daPrice);
+    charts.daWeather=new Chart(document.querySelector('#daWeatherChart'),{
+      type:'line',
+      data:{labels,datasets:[
+        {label:'CWE-wind (BE + DE + NL, %)',data:rows.map(row=>row.cwe_wind_cf*100),borderColor:'#5ba8ff',backgroundColor:'rgba(91,168,255,.12)',pointRadius:0,tension:.2,yAxisID:'wind',fill:true},
+        {label:'CWE-zonnestraling (W/m²)',data:rows.map(row=>row.cwe_solar_wm2),borderColor:'#ffbd59',pointRadius:0,tension:.2,yAxisID:'solar'},
+        {label:'BE-temperatuur (°C)',data:rows.map(row=>row.be_temperature_c),borderColor:'#42d392',pointRadius:0,tension:.2,yAxisID:'temperature'},
+        {label:'FR-temperatuur (°C)',data:rows.map(row=>row.fr_temperature_c),borderColor:'#bd8cff',pointRadius:0,tension:.2,yAxisID:'temperature'}
+      ]},
+      options:{
+        responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:persistentLegend('daWeatherChart')},
+        scales:{
+          x:{ticks:{color:'#93a5ba',maxTicksLimit:18},grid:{color:'#25354a'}},
+          wind:{axis:'y',min:0,max:100,title:{display:true,text:'Wind CF (%)',color:'#5ba8ff'},ticks:{color:'#5ba8ff'},grid:{color:'#25354a'}},
+          solar:{axis:'y',position:'right',title:{display:true,text:'Straling W/m²',color:'#ffbd59'},ticks:{color:'#ffbd59'},grid:{drawOnChartArea:false}},
+          temperature:{axis:'y',position:'right',offset:true,title:{display:true,text:'°C',color:'#42d392'},ticks:{color:'#42d392'},grid:{drawOnChartArea:false}}
+        }
+      },
+      plugins:[markerPlugin]
+    });
+    restoreChartVisibility('daWeatherChart',charts.daWeather);
+  }else{
+    drawFallbackChart('#daPriceChart',[
+      {label:'Modelraming',data:rows.map(row=>row.official_epex_eur_mwh===null?row.predicted_eur_mwh:NaN),borderColor:'#ffbd59'},
+      {label:'Officiële Belgische EPEX',data:rows.map(row=>row.official_epex_eur_mwh??NaN),borderColor:'#42d392'}
+    ]);
+    drawFallbackChart('#daWeatherChart',[
+      {label:'CWE-wind CF',data:rows.map(row=>row.cwe_wind_cf*100),borderColor:'#5ba8ff'},
+      {label:'CWE-zonnestraling',data:rows.map(row=>row.cwe_solar_wm2),borderColor:'#ffbd59'}
+    ]);
+  }
+  renderDaDailySummary(rows);
+  const negative=rows.filter(row=>row.blended_eur_mwh<0).length;
+  const refreshed=new Date(refreshedAt).toLocaleString('nl-BE',{timeZone:'Europe/Brussels'});
+  const status=document.querySelector('#daForecastStatus');
+  status.textContent=`288 kwartieren · EPEX: ${officialPriceSource||'onbekend'} · bijgewerkt ${refreshed} · ${negative} intervallen met negatieve prijs${warning?` · ${warning}`:''}`;
+  status.className=negative?'hint danger':warning?'hint warning':'hint';
+}
+function renderDaDailySummary(rows){
+  const days=new Map();
+  rows.forEach((row,index)=>{
+    const key=row.timestamp.slice(0,10);
+    if(!days.has(key))days.set(key,[]);
+    days.get(key).push({row,index});
+  });
+  const tbody=document.querySelector('#daDailyRows');
+  tbody.replaceChildren();
+  [...days.entries()].slice(0,3).forEach(([day,entries],dayIndex)=>{
+    const prices=entries.map(item=>item.row.blended_eur_mwh);
+    let cheapest=null,priciest=null;
+    for(let start=0;start+12<=entries.length;start++){
+      const window=entries.slice(start,start+12);
+      const average=window.reduce((total,item)=>total+item.row.blended_eur_mwh,0)/12;
+      if(!cheapest||average<cheapest.average)cheapest={average,entry:window[0]};
+      if(!priciest||average>priciest.average)priciest={average,entry:window[0]};
+    }
+    const formatWindow=selection=>{
+      if(!selection)return '—';
+      const first=new Date(selection.entry.row.timestamp);
+      const end=new Date(first.getTime()+3*60*60*1000);
+      return `${first.toLocaleTimeString('nl-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})}–${end.toLocaleTimeString('nl-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})}`;
+    };
+    const average=prices.reduce((sum,value)=>sum+value,0)/prices.length;
+    const values=[
+      ['Vandaag','Morgen','Dag +2'][dayIndex],
+      Math.min(...prices).toFixed(1),average.toFixed(1),Math.max(...prices).toFixed(1),
+      (Math.max(...prices)-Math.min(...prices)).toFixed(1),
+      formatWindow(cheapest),formatWindow(priciest)
+    ];
+    const row=document.createElement('tr');
+    values.forEach(value=>{
+      const cell=document.createElement('td');
+      cell.textContent=value;
+      row.append(cell);
+    });
+    tbody.append(row);
+  });
+}
+function renderOptimizer(details,cycle){
+  const status=document.querySelector('#optimizerStatus');
+  const parameters=document.querySelector('#optimizerParameters');
+  const equations=document.querySelector('#optimizerEquations');
+  const rows=document.querySelector('#optimizerQuarterRows');
+  parameters.replaceChildren();
+  equations.replaceChildren();
+  rows.replaceChildren();
+  if(charts.optimizer){charts.optimizer.destroy();charts.optimizer=null;}
+  if(!details||!details.quarters?.length){
+    const source=cycle.schedule.source==='self-use'?'zelfconsumptie/fallback':'geen MILP-resultaat';
+    status.textContent=`Deze cyclus gebruikte ${source}; er is geen opgeloste MILP om te visualiseren.`;
+    return;
+  }
+  status.textContent=`${details.solver} · ${details.model_type} · ${details.variable_count} variabelen (${details.integer_variable_count} integer) · ${details.constraint_count} restricties · ${details.solve_time_seconds.toFixed(3)} s · ${details.status} · invoer: ${cycle.forecast.source}`;
+  const labels={
+    horizon_quarters:'Horizon (kwartieren)',interval_minutes:'Interval (minuten)',
+    solver_time_limit_seconds:'Solver tijdslimiet (s)',presolve:'Presolve',
+    battery_capacity_kwh:'Batterijcapaciteit (kWh)',initial_soc_percent:'Begin-SoC (%)',
+    initial_energy_kwh:'Beginenergie (kWh)',configured_minimum_soc_percent:'Technische minimum-SoC (%)',
+    configured_reserve_soc_percent:'Ingestelde reserve-SoC (%)',minimum_soc_percent:'Effectieve minimum-SoC (%)',
+    maximum_soc_percent:'Maximum-SoC (%)',charge_power_limit_kw:'Max. laadvermogen (kW)',
+    discharge_power_limit_kw:'Max. ontlaadvermogen (kW)',charge_efficiency_percent:'Laadrendement (%)',
+    discharge_efficiency_percent:'Ontlaadrendement (%)',grid_import_limit_kw:'Importlimiet (kW)',
+    grid_export_limit_kw:'Exportlimiet (kW)',trading_enabled:'Handelsplanning',
+    trading_profile:'Handelsprofiel',
+    profile_trade_margin_threshold_eur_kwh:'Effectieve profielmarge (€/kWh)',
+    current_monthly_peak_kw:'Gemeten maandpiek (kW)',capacity_peak_floor_kw:'Fluvius-vloer (kW)',
+    peak_variable_lower_bound_kw:'Ondergrens peak-variabele (kW)',optimized_peak_kw:'Geoptimaliseerde piek (kW)',
+    fluvius_energy_tariff_eur_kwh:'Fluvius afname (€/kWh)',
+    fluvius_capacity_tariff_eur_kw_month:'Fluvius capaciteit (€/kW/maand)',
+    battery_degradation_cost_eur_kwh:'Batterijslijtage (€/kWh)',
+    minimum_trade_profit_eur_kwh:'Minimale handelswinst (€/kWh)',
+    minimum_trade_energy_kwh_per_quarter:'Minimum tradevolume (kWh/kwartier)',
+    estimated_price_quarters:'Geschatte prijssegmenten',
+    unavailable_price_quarters:'Niet getoonde prijssegmenten',
+    round_trip_efficiency_percent:'Round-trip rendement (%)'
+  };
+  Object.entries(details.parameters).forEach(([key,value])=>{
+    const card=document.createElement('article');
+    card.className='parameter-card';
+    const label=document.createElement('span');
+    label.textContent=labels[key]||key;
+    const number=typeof value==='number'?value.toFixed(3):value;
+    const output=document.createElement('strong');
+    output.textContent=typeof value==='boolean'?(value?'Ja':'Nee'):String(number);
+    card.append(label,output);
+    parameters.append(card);
+  });
+  Object.entries(details.equations).forEach(([key,value])=>{
+    const line=document.createElement('code');
+    line.textContent=`${key.replaceAll('_',' ')}: ${value}`;
+    equations.append(line);
+  });
+  const costLabels={
+    grid_energy_purchase:'Leveranciersafname',
+    grid_energy_export_revenue:'Injectie (opbrengst)',
+    fluvius_variable_network_cost:'Fluvius variabel',
+    battery_degradation:'Batterijslijtage',
+    minimum_trade_profit_hurdle:'Winstdrempel',
+    trade_flow_tiebreak:'Technische tie-break',
+    pv_curtailment_tiebreak:'PV-afregeling tie-break',
+    monthly_capacity_tariff:'Capaciteitstarief',
+    total:'Totale doelfunctie'
+  };
+  const costs=details.objective_components_eur;
+  if(typeof Chart!=='undefined'){
+    charts.optimizer=new Chart(document.querySelector('#optimizerCostChart'),{
+      type:'bar',
+      data:{labels:Object.keys(costLabels).map(key=>costLabels[key]),datasets:[{
+        label:'Bijdrage (€)',data:Object.keys(costLabels).map(key=>costs[key]),
+        backgroundColor:['#5ba8ff','#bd8cff','#ffbd59','#ff6f91','#42d392','#93a5ba','#42d392','#ffbd59','#e7eef8']
+      }]},
+      options:{
+        responsive:true,maintainAspectRatio:false,indexAxis:'y',
+        plugins:{legend:persistentLegend('optimizerCostChart')},
+        scales:{
+          x:{ticks:{color:'#93a5ba'},grid:{color:'#25354a'},title:{display:true,text:'Euro',color:'#93a5ba'}},
+          y:{ticks:{color:'#93a5ba'},grid:{color:'#25354a'}}
+        }
+      }
+    });
+    restoreChartVisibility('optimizerCostChart',charts.optimizer);
+  }
+  details.quarters.forEach(quarter=>{
+    const cells=[
+      new Date(quarter.timestamp).toLocaleString('nl-BE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),
+      quarter.load_kw.toFixed(2),quarter.pv_kw.toFixed(2),
+      quarter.temperature_c===null||quarter.temperature_c===undefined?'—':quarter.temperature_c.toFixed(1),
+      (quarter.ev_load_kw||0).toFixed(2),(quarter.heating_load_kw||0).toFixed(2),
+      (quarter.pv_curtail_kw||0).toFixed(2),
+      quarter.price_available===false?'—':quarter.import_price_eur_kwh.toFixed(4),
+      quarter.price_available===false?'—':quarter.export_price_eur_kwh.toFixed(4),
+      quarter.charge_kw.toFixed(2),quarter.discharge_kw.toFixed(2),
+      quarter.grid_charge_kw.toFixed(2),quarter.battery_export_kw.toFixed(2),quarter.battery_kw.toFixed(2),
+      quarter.import_kw.toFixed(2),quarter.export_kw.toFixed(2),
+      quarter.stored_energy_kwh.toFixed(2),quarter.soc_percent.toFixed(1),
+      quarter.grid_charge_best_future_margin_eur_kwh===null?'—':quarter.grid_charge_best_future_margin_eur_kwh.toFixed(3),
+      quarter.battery_export_margin_eur_kwh===null?'—':quarter.battery_export_margin_eur_kwh.toFixed(3),
+      quarter.battery_export_eligible?'Ja':'Nee'
+    ];
+    const row=document.createElement('tr');
+    cells.forEach(value=>{
+      const cell=document.createElement('td');
+      cell.textContent=value;
+      row.append(cell);
+    });
+    rows.append(row);
+  });
+}
+function renderPlan(blocks,nowTimestamp){
+  const container=document.querySelector('#planExplanation');
+  container.replaceChildren();
+  const activeBlocks=blocks.filter(block=>block.action!=='Batterij in rust');
+  if(!activeBlocks.length){
+    const empty=document.createElement('p');
+    empty.className='plan-empty';
+    empty.textContent=blocks.length
+      ? 'Er zijn geen laad- of ontlaadacties gepland; de batterij blijft beschikbaar voor het huisverbruik.'
+      : 'Er zijn nog geen planredenen beschikbaar.';
+    container.append(empty);
+    return;
+  }
+  const groups=new Map();
+  activeBlocks.forEach(block=>{
+    const date=new Date(block.start);
+    const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+    if(!groups.has(key))groups.set(key,{date,blocks:[]});
+    groups.get(key).blocks.push(block);
+  });
+  const firstDay=new Date(blocks[0].start);
+  const dayNumber=date=>Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000;
+  const formatKwh=value=>`${Math.max(0,Number(value)||0).toLocaleString('nl-BE',{minimumFractionDigits:1,maximumFractionDigits:1})} kWh`;
+  const formatPrice=value=>`€${Number(value||0).toLocaleString('nl-BE',{minimumFractionDigits:2,maximumFractionDigits:2})}/kWh`;
+  const dateTime={hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+  groups.forEach(({date,blocks:dayBlocks})=>{
+    const dayIndex=dayNumber(date)-dayNumber(firstDay);
+    const relativeDay=dayIndex===0?'Vandaag':dayIndex===1?'Morgen':`Dag +${dayIndex}`;
+    const day=document.createElement('section');
+    day.className='plan-day';
+    const heading=document.createElement('h3');
+    heading.className='plan-day-heading';
+    heading.append(document.createTextNode(relativeDay));
+    const dateLabel=document.createElement('time');
+    dateLabel.textContent=date.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'short'});
+    heading.append(dateLabel);
+    day.append(heading);
+    dayBlocks.forEach(block=>{
+      const start=new Date(block.start),end=new Date(block.end);
+      const isNow=Number.isFinite(new Date(nowTimestamp).getTime())
+        && new Date(nowTimestamp)>=start&&new Date(nowTimestamp)<end;
+      const item=document.createElement('article');
+      const action=block.action;
+      const category=action.includes('PV-overschot')?'solar'
+        :action.includes('Laden van het net')?'grid'
+        :action.includes('negatieve')||action.includes('bewaken')?'warning'
+        :action.includes('injectie')?'export':'';
+      item.className=`decision-card ${category}`;
+      const header=document.createElement('div');
+      header.className='decision-heading';
+      const title=document.createElement('strong');
+      const time=document.createElement('span');
+      time.className='decision-time';
+      const friendlyTitle={
+        'Ontladen voor huisverbruik':'Batterij dekt huisverbruik',
+        'Ontladen voor injectie':'Batterij injecteert op het net',
+        'PV-overschot opslaan':'Zonneoverschot opslaan',
+        'Laden van het net':'Netladen voor later gebruik',
+        'Handelsreserve bewaken':'Batterijreserve bewaken',
+        'PV-afregeling bij negatieve injectieprijs':'PV-injectie vermijden bij negatieve prijs'
+      };
+      title.textContent=friendlyTitle[action]||action;
+      time.textContent=`${start.toLocaleTimeString('nl-BE',dateTime)} → ${end.toLocaleTimeString('nl-BE',dateTime)}`;
+      header.append(title,time);
+      if(isNow){
+        const now=document.createElement('span');
+        now.className='decision-now';
+        now.textContent='Nu ingepland';
+        header.append(now);
+      }
+      const summary=document.createElement('p');
+      const averageImport=formatPrice(block.average_import_price_eur_kwh);
+      if(action==='Ontladen voor huisverbruik'){
+        summary.textContent=`Eigen opslag dekt ${formatKwh(block.house_supply_kwh)} van het huisverbruik; gemiddelde afnameprijs ${averageImport}.`;
+      }else if(action==='PV-overschot opslaan'){
+        summary.textContent=`${formatKwh(block.pv_charge_kwh)} zonne-overschot wordt in de batterij opgeslagen in plaats van geïnjecteerd.`;
+      }else if(action==='Laden van het net'){
+        summary.textContent=`De batterij laadt ${formatKwh(block.battery_energy_kwh)} van het net; gemiddelde afnameprijs ${averageImport}.`;
+      }else if(action==='Ontladen voor injectie'){
+        summary.textContent=`${formatKwh(block.battery_export_kwh)} batterij-energie wordt geïnjecteerd; gemiddelde injectieprijs ${formatPrice(block.average_export_price_eur_kwh)}.`;
+      }else if(action==='Handelsreserve bewaken'){
+        summary.textContent=`De SoC blijft rond ${block.soc_end_percent.toLocaleString('nl-BE',{maximumFractionDigits:1})}%; batterij-injectie is geblokkeerd om de reserve te beschermen.`;
+      }else{
+        summary.textContent=block.reason;
+      }
+      const details=document.createElement('details');
+      const summaryLabel=document.createElement('summary');
+      summaryLabel.textContent='Waarom deze beslissing?';
+      const explanation=document.createElement('p');
+      explanation.textContent=block.reason;
+      details.append(summaryLabel,explanation);
+      item.append(header,summary,details);
+      day.append(item);
+    });
+    container.append(day);
+  });
+}
+async function action(path,body){
+  const buttons=[...document.querySelectorAll('button')];
+  const previousDisabledState=buttons.map(button=>button.disabled);
+  buttons.forEach(button=>button.disabled=true);
+  const notice=document.querySelector('#notice');
+  try{const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const result=await response.json();if(!response.ok)throw Error(result.detail||response.statusText);if(result.state)show(result);else{notice.textContent=`Modus: ${result.mode}`;notice.className='notice-bar';}}
+  catch(error){notice.textContent=error.message;notice.className='notice-bar warning';}
+  finally{buttons.forEach((button,index)=>button.disabled=previousDisabledState[index]);}
+}
+function addRegisterRow(value={}){
+  const row=document.createElement('tr');
+  row.innerHTML='<td><select class="metric"><option value="soc_percent">SoC (%)</option><option value="pv_kw">PV (kW)</option><option value="load_kw">Huisverbruik (kW)</option><option value="grid_kw">Netvermogen (kW)</option><option value="battery_kw">Batterijvermogen (kW)</option></select></td><td><select class="registerType"><option value="input">Input</option><option value="holding">Holding</option></select></td><td><input class="address" type="number" min="0" max="65535"></td><td><select class="words"><option value="1">1 × 16-bit</option><option value="2">2 × 16-bit</option></select></td><td><select class="wordOrder"><option value="big">Big-endian</option><option value="little">Little-endian</option></select></td><td><input class="scale" type="number" min="0.000001" step="any" value="1"></td><td><input class="signed" type="checkbox"></td><td><button type="button" class="remove">Verwijder</button></td>';
+  row.querySelector('.remove').addEventListener('click',()=>row.remove());
+  row.querySelector('.metric').value=value.metric||'soc_percent';
+  row.querySelector('.registerType').value=value.type||'input';
+  row.querySelector('.address').value=value.address??'';
+  row.querySelector('.words').value=value.words??1;
+  row.querySelector('.wordOrder').value=value.word_order||'big';
+  row.querySelector('.scale').value=value.scale??1;
+  row.querySelector('.signed').checked=Boolean(value.signed);
+  document.querySelector('#registerRows').append(row);
+}
+async function applyModbusProfile(){
+  const rows=document.querySelector('#registerRows');
+  if(rows.children.length&&!window.confirm('De huidige Modbus-registerlijst wordt vervangen. Doorgaan?'))return;
+  const model=document.querySelector('#modbusInverterModel').value;
+  setResult('#modbusResult','Standaardregisters worden geladen…','pending');
+  try{
+    const response=await fetch(`/api/config/modbus-profile/${encodeURIComponent(model)}`);
+    const profile=await response.json();
+    if(!response.ok)throw Error(profile.detail||response.statusText);
+    rows.replaceChildren();
+    Object.entries(profile.modbus_registers).forEach(([metric,value])=>addRegisterRow({metric,...value}));
+    setResult('#modbusResult','Standaard read-only registers ingevuld. Sla op of test de uitlezing om toe te passen.','success');
+  }catch(error){setResult('#modbusResult',error.message,'error');}
+}
+function addPvString(value={}){
+  const row=document.createElement('tr');
+  row.innerHTML='<td><input class="pvName"></td><td><input class="pvPeak" type="number" min="0.001" step="any"></td><td><input class="pvAzimuth" type="number" min="-180" max="180" step="any"></td><td><input class="pvTilt" type="number" min="0" max="90" step="any"></td><td><button type="button" class="remove">Verwijder</button></td>';
+  row.querySelector('.remove').addEventListener('click',()=>{row.remove();refreshAzimuthStringOptions();});
+  const name=row.querySelector('.pvName');
+  const azimuth=row.querySelector('.pvAzimuth');
+  name.value=value.name||'PV string';
+  row.querySelector('.pvPeak').value=value.peak_kw??'';
+  azimuth.value=value.azimuth??148;
+  row.querySelector('.pvTilt').value=value.tilt??45;
+  name.addEventListener('input',refreshAzimuthStringOptions);
+  azimuth.addEventListener('change',()=>{
+    const select=document.querySelector('#azimuthStringSelect');
+    const rows=[...document.querySelectorAll('#pvStringRows tr')];
+    if(select.value!==''&&rows[Number(select.value)]===row&&azimuth.value!==''){
+      const degrees=Number(azimuth.value);
+      if(Number.isFinite(degrees))setAzimuth(degrees);
+    }
+  });
+  document.querySelector('#pvStringRows').append(row);
+  refreshAzimuthStringOptions();
+}
+async function loadConfig(){
+  const response=await fetch('/api/config');if(!response.ok)throw Error('Configuratie ophalen mislukt');
+  const c=await response.json();
+  solarLatitude=Number.isFinite(Number(c.latitude))?Number(c.latitude):50.958;
+  solarLongitude=Number.isFinite(Number(c.longitude))?Number(c.longitude):3.596;
+  document.querySelector('#offlineSimulation').checked=c.offline_simulation;
+  document.querySelector('#tradingProfile').value=c.trading_enabled===false
+    ? 'max_self_consumption'
+    : c.trading_profile||'balanced';
+  document.querySelector('#forecastD2PricesEnabled').checked=c.forecast_d2_prices_enabled!==false;
+  document.querySelector('#batteryCapacity').value=c.battery_capacity_kwh;
+  document.querySelector('#batteryMinSoc').value=c.battery_min_soc;
+  document.querySelector('#batteryReserveSoc').value=c.battery_reserve_soc;
+  document.querySelector('#minimumTradeProfit').value=c.minimum_trade_profit_eur_kwh;
+  document.querySelector('#minimumTradeEnergy').value=c.minimum_trade_energy_kwh;
+  document.querySelector('#evEnabled').checked=c.ev_enabled;
+  document.querySelector('#evDailyCharge').value=c.ev_daily_charge_kwh;
+  document.querySelector('#evMaxCharge').value=c.ev_max_charge_kw;
+  document.querySelector('#evPlugInHour').value=c.ev_plug_in_hour;
+  document.querySelector('#evDepartureHour').value=c.ev_departure_hour;
+  document.querySelector('#electricHeatingEnabled').checked=c.electric_heating_enabled;
+  document.querySelector('#heatingSystemType').value=c.heating_system_type;
+  document.querySelector('#heatingSetpoint').value=c.heating_setpoint_c;
+  document.querySelector('#heatingLoss').value=c.heating_heat_loss_kw_per_c;
+  document.querySelector('#heatingMaxPower').value=c.heating_max_power_kw;
+  document.querySelector('#heatPumpCop').value=c.heat_pump_cop_at_7c;
+  updateBatteryReserveHint();
+  updateLoadControlFields();
+  document.querySelector('#modbusEnabled').checked=c.modbus_enabled;
+  document.querySelector('#modbusInverterModel').value=c.modbus_inverter_model||'solis_s6_eh3p';
+  document.querySelector('#modbusHost').value=c.modbus_host;
+  document.querySelector('#modbusPort').value=c.modbus_port;
+  document.querySelector('#modbusUnit').value=c.modbus_unit_id;
+  document.querySelector('#p1Enabled').checked=c.p1_enabled;
+  document.querySelector('#p1Host').value=c.p1_host||'';
+  document.querySelector('#p1Port').value=c.p1_port;
+  document.querySelector('#tariffProvider').value=c.tariff_provider;
+  document.querySelector('#tariffUrl').value=c.tariff_url||'';
+  document.querySelector('#tariffScale').value=c.tariff_price_scale;
+  document.querySelector('#energyKnightsSolar').checked=c.energy_knights_solar_option;
+  document.querySelector('#feedInPrice').value=c.feed_in_price_eur_kwh;
+  document.querySelector('#latitude').value=c.latitude;
+  document.querySelector('#longitude').value=c.longitude;
+  document.querySelector('#pvTemperatureCoefficient').value=c.pv_temperature_coefficient_pct_per_c;
+  document.querySelector('#pvNoct').value=c.pv_noct_c;
+  document.querySelector('#locationAddress').value=c.location_address||'';
+  resolvedMunicipality=c.location_municipality||'';
+  resolvedPostalCode=c.location_postal_code||'';
+  document.querySelector('#fluviusOperator').value=c.fluvius_operator||'';
+  document.querySelector('#fluviusYear').value=c.fluvius_tariff_year;
+  document.querySelector('#fluviusCapacityRate').value=c.fluvius_capacity_tariff_eur_kw_month;
+  document.querySelector('#fluviusKwhRate').value=c.fluvius_kwh_tariff_eur_kwh;
+  fluviusSourceUrl=c.fluvius_tariff_source_url||'';
+  showFluviusSource();
+  c.pv_strings.forEach(addPvString);
+  initSettingsMap(Number(c.latitude),Number(c.longitude));
+  Object.entries(c.modbus_registers||{}).forEach(([metric,value])=>addRegisterRow({metric,...value}));
+  document.querySelector('#tariffProvider').addEventListener('change',updateTariffFields);
+  document.querySelector('#evEnabled').addEventListener('change',updateLoadControlFields);
+  document.querySelector('#electricHeatingEnabled').addEventListener('change',updateLoadControlFields);
+  document.querySelector('#heatingSystemType').addEventListener('change',updateLoadControlFields);
+  updateTariffFields();
+}
+function updateTariffFields(){
+  const provider=document.querySelector('#tariffProvider').value;
+  document.querySelector('#tariffUrl').disabled=provider!=='custom_json';
+  document.querySelector('#tariffScale').disabled=provider!=='custom_json';
+  document.querySelector('#energyKnightsSolar').disabled=provider!=='energy_knights';
+}
+function updateLoadControlFields(){
+  const evEnabled=document.querySelector('#evEnabled').checked;
+  ['#evDailyCharge','#evMaxCharge','#evPlugInHour','#evDepartureHour'].forEach(
+    selector=>document.querySelector(selector).disabled=!evEnabled
+  );
+  const heatingEnabled=document.querySelector('#electricHeatingEnabled').checked;
+  ['#heatingSystemType','#heatingSetpoint','#heatingLoss','#heatingMaxPower'].forEach(
+    selector=>document.querySelector(selector).disabled=!heatingEnabled
+  );
+  document.querySelector('#heatPumpCop').disabled=
+    !heatingEnabled||document.querySelector('#heatingSystemType').value!=='heat_pump';
+}
+function collectConfig(){
+  const unitIdText=document.querySelector('#modbusUnit').value.trim();
+  const unitId=Number(unitIdText);
+  if(unitIdText===''||!Number.isInteger(unitId)||unitId<0||unitId>255)
+    throw Error('Unit ID moet een geheel getal van 0 t/m 255 zijn; vul de Modbus slave-ID in, niet het serienummer.');
+  const registers={};
+  document.querySelectorAll('#registerRows tr').forEach(row=>{
+    const address=row.querySelector('.address').value;
+    if(address==='')return;
+    const metric=row.querySelector('.metric').value;
+    if(Object.hasOwn(registers,metric))throw Error(`Modbus-meetwaarde ${metric} staat meerdere keren ingesteld`);
+    registers[metric]={type:row.querySelector('.registerType').value,address:Number(address),words:Number(row.querySelector('.words').value),word_order:row.querySelector('.wordOrder').value,scale:Number(row.querySelector('.scale').value),signed:row.querySelector('.signed').checked};
+  });
+  const pvStrings=[...document.querySelectorAll('#pvStringRows tr')].map(row=>({
+    name:row.querySelector('.pvName').value.trim(),peak_kw:Number(row.querySelector('.pvPeak').value),
+    azimuth:Number(row.querySelector('.pvAzimuth').value),tilt:Number(row.querySelector('.pvTilt').value)
+  }));
+  return {
+    offline_simulation:document.querySelector('#offlineSimulation').checked,
+    trading_enabled:document.querySelector('#tradingProfile').value!=='max_self_consumption',
+    trading_profile:document.querySelector('#tradingProfile').value,
+    forecast_d2_prices_enabled:document.querySelector('#forecastD2PricesEnabled').checked,
+    battery_capacity_kwh:Number(document.querySelector('#batteryCapacity').value),
+    battery_min_soc:Number(document.querySelector('#batteryMinSoc').value),
+    battery_reserve_soc:Number(document.querySelector('#batteryReserveSoc').value),
+    minimum_trade_profit_eur_kwh:Number(document.querySelector('#minimumTradeProfit').value),
+    minimum_trade_energy_kwh:Number(document.querySelector('#minimumTradeEnergy').value),
+    ev_enabled:document.querySelector('#evEnabled').checked,
+    ev_daily_charge_kwh:Number(document.querySelector('#evDailyCharge').value),
+    ev_max_charge_kw:Number(document.querySelector('#evMaxCharge').value),
+    ev_plug_in_hour:Number(document.querySelector('#evPlugInHour').value),
+    ev_departure_hour:Number(document.querySelector('#evDepartureHour').value),
+    electric_heating_enabled:document.querySelector('#electricHeatingEnabled').checked,
+    heating_system_type:document.querySelector('#heatingSystemType').value,
+    heating_setpoint_c:Number(document.querySelector('#heatingSetpoint').value),
+    heating_heat_loss_kw_per_c:Number(document.querySelector('#heatingLoss').value),
+    heating_max_power_kw:Number(document.querySelector('#heatingMaxPower').value),
+    heat_pump_cop_at_7c:Number(document.querySelector('#heatPumpCop').value),
+    modbus_enabled:document.querySelector('#modbusEnabled').checked,
+    modbus_inverter_model:document.querySelector('#modbusInverterModel').value,
+    modbus_host:document.querySelector('#modbusHost').value.trim(),
+    modbus_port:Number(document.querySelector('#modbusPort').value),
+    modbus_unit_id:unitId,
+    modbus_registers:registers,
+    p1_enabled:document.querySelector('#p1Enabled').checked,
+    p1_provider:'homewizard',
+    p1_host:document.querySelector('#p1Host').value.trim(),
+    p1_port:Number(document.querySelector('#p1Port').value),
+    tariff_provider:document.querySelector('#tariffProvider').value,
+    tariff_url:document.querySelector('#tariffUrl').value.trim()||null,
+    tariff_price_scale:Number(document.querySelector('#tariffScale').value),
+    energy_knights_solar_option:document.querySelector('#energyKnightsSolar').checked,
+    feed_in_price_eur_kwh:Number(document.querySelector('#feedInPrice').value),
+    latitude:Number(document.querySelector('#latitude').value),
+    longitude:Number(document.querySelector('#longitude').value),
+    pv_temperature_coefficient_pct_per_c:Number(document.querySelector('#pvTemperatureCoefficient').value),
+    pv_noct_c:Number(document.querySelector('#pvNoct').value),
+    location_address:document.querySelector('#locationAddress').value.trim(),
+    location_municipality:resolvedMunicipality,
+    location_postal_code:resolvedPostalCode,
+    fluvius_operator:document.querySelector('#fluviusOperator').value,
+    fluvius_tariff_year:Number(document.querySelector('#fluviusYear').value),
+    fluvius_capacity_tariff_eur_kw_month:Number(document.querySelector('#fluviusCapacityRate').value),
+    fluvius_kwh_tariff_eur_kwh:Number(document.querySelector('#fluviusKwhRate').value),
+    fluvius_tariff_source_url:fluviusSourceUrl,
+    pv_strings:pvStrings,pv_capacity_kw:pvStrings.reduce((total,s)=>total+s.peak_kw,0)
+  };
+}
+function updateBatteryReserveHint(){
+  const capacity=Number(document.querySelector('#batteryCapacity').value);
+  const homeMinimum=Number(document.querySelector('#batteryMinSoc').value);
+  const reserve=Number(document.querySelector('#batteryReserveSoc').value);
+  const hint=document.querySelector('#batteryReserveHint');
+  if(Number.isFinite(capacity)&&capacity>0&&Number.isFinite(homeMinimum)&&Number.isFinite(reserve)){
+    const tradeReserve=Math.max(homeMinimum,reserve);
+    hint.textContent=`Batterij-injectie stopt bij ${tradeReserve.toFixed(1)}% (${(capacity*tradeReserve/100).toFixed(1)} kWh); huisverbruik mag ontladen tot ${homeMinimum.toFixed(1)}%.`;
+  }else hint.textContent='Vul geldige capaciteit en beide SoC-grenzen in.';
+}
+function showFluviusSource(){
+  const node=document.querySelector('#fluviusSource');
+  node.textContent=fluviusSourceUrl?`Bron: ${fluviusSourceUrl}`:'Tarieven moeten voor jouw netgebied en jaar worden bevestigd.';
+}
+async function searchAddress(){
+  const results=document.querySelector('#addressResults');
+  results.replaceChildren();
+  setResult('#addressResult','Adres wordt op OpenStreetMap opgezocht…','pending');
+  try{
+    const response=await fetch('/api/location/geocode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:document.querySelector('#locationAddress').value})});
+    const data=await response.json();if(!response.ok)throw Error(data.detail||response.statusText);
+    if(!data.results.length){setResult('#addressResult','Geen adressen gevonden. Controleer de invoer.','error');return;}
+    data.results.forEach(result=>{
+      const button=document.createElement('button');
+      const area=result.fluvius_operator?document.querySelector(`#fluviusOperator option[value="${result.fluvius_operator}"]`)?.textContent:'Netgebied handmatig kiezen';
+      button.textContent=`${result.display_name} · ${area}`;
+      button.addEventListener('click',()=>{
+        const operator=document.querySelector('#fluviusOperator');
+        const resolvedOperator=result.fluvius_operator||'';
+        if(operator.value!==resolvedOperator){
+          document.querySelector('#fluviusCapacityRate').value=0;
+          document.querySelector('#fluviusKwhRate').value=0;
+          fluviusSourceUrl='';
+          showFluviusSource();
+        }
+        document.querySelector('#latitude').value=result.latitude;
+        document.querySelector('#longitude').value=result.longitude;
+        resolvedMunicipality=result.municipality||'';
+        resolvedPostalCode=result.postal_code||'';
+        document.querySelector('#locationAddress').value=result.display_name||document.querySelector('#locationAddress').value;
+        operator.value=resolvedOperator;
+        if(settingsMap){
+          settingsMap.setView([result.latitude,result.longitude],19);
+          pvMarker?.setLatLng([result.latitude,result.longitude]);
+        }else{
+          initSettingsMap(Number(result.latitude),Number(result.longitude));
+        }
+        setResult('#addressResult','Locatie ingevuld. Controleer het netgebied en haal de officiële tarieven op, sla daarna de instellingen op.','success');
+        results.replaceChildren();
+      });
+      results.append(button);
+    });
+    setResult('#addressResult','Kies het juiste adres uit de resultaten.','pending');
+  }catch(error){setResult('#addressResult',error.message,'error');}
+}
+async function fetchFluviusTariff(){
+  setResult('#fluviusResult','Officiële Fluvius-publicatie wordt opgehaald…','pending');
+  try{
+    const response=await fetch('/api/config/fluvius-tariff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      operator:document.querySelector('#fluviusOperator').value,year:Number(document.querySelector('#fluviusYear').value)
+    })});
+    const tariff=await response.json();if(!response.ok)throw Error(tariff.detail||response.statusText);
+    document.querySelector('#fluviusCapacityRate').value=tariff.capacity_eur_kw_month;
+    document.querySelector('#fluviusKwhRate').value=tariff.consumption_eur_kwh;
+    document.querySelector('#fluviusYear').value=tariff.year;
+    fluviusSourceUrl=tariff.source_url;showFluviusSource();
+    setResult('#fluviusResult',`Officiële tarieven ${tariff.year} opgehaald: ${Number(tariff.capacity_eur_kw_month).toFixed(2)} €/kW/maand en ${Number(tariff.consumption_eur_kwh).toFixed(4)} €/kWh. Sla de configuratie op om ze te bewaren.`,'success');
+  }catch(error){setResult('#fluviusResult',error.message,'error');}
+}
+function setResult(selector,message,kind='pending'){
+  const node=document.querySelector(selector);
+  if(!node)return;
+  node.textContent=message||'';
+  node.className='inline-result'+(message?' '+kind:'');
+}
+function setSaveStatus(message,warning=false){
+  ['#settingsSaveStatus','#settingsSaveBarStatus'].forEach(selector=>{
+    const node=document.querySelector(selector);
+    if(!node)return;
+    node.textContent=message;
+    node.className=warning?'save-status warning':'save-status';
+  });
+}
+async function saveConfig(quiet=false){
+  try{
+    const response=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(collectConfig())});
+    const result=await response.json();if(!response.ok)throw Error(result.detail||response.statusText);
+    if(!quiet){
+      setSaveStatus('Opgeslagen ✓');
+      clearTimeout(saveStatusTimer);
+      saveStatusTimer=setTimeout(()=>setSaveStatus(''),4000);
+    }
+    return true;
+  }catch(error){
+    setSaveStatus('Niet opgeslagen: '+error.message,true);
+    return false;
+  }
+}
+async function simulateHistorical(){
+  const referenceDate=document.querySelector('#historicalReferenceDate').value;
+  const days=Number(document.querySelector('#historicalDays').value);
+  const initialSoc=Number(document.querySelector('#historicalInitialSoc').value);
+  if(!referenceDate||!Number.isInteger(days)||days<1||days>3||!Number.isFinite(initialSoc)||initialSoc<0||initialSoc>100){
+    setResult('#historicalResult','Vul een datum, 1–3 dagen en een begin-SoC tussen 0 en 100% in.','error');
+    return;
+  }
+  if(!await saveConfig(true)){
+    setResult('#historicalResult','Instellingen konden niet worden opgeslagen; de simulatie is niet gestart.','error');
+    return;
+  }
+  setResult('#historicalResult','Historische simulatie loopt… Open-Meteo-heranalyse en gepubliceerde prijzen worden opgehaald.','pending');
+  try{
+    const response=await fetch('/api/simulate/historical',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({reference_date:referenceDate,days,initial_soc_percent:initialSoc})
+    });
+    const result=await response.json();
+    if(!response.ok)throw Error(result.detail||response.statusText);
+    if(result.state)show(result);
+    const schedule=result.schedule||{},forecast=result.forecast||{};
+    const soc=schedule.soc_percent||[];
+    const socRange=soc.length?`${Math.min(...soc).toFixed(1)}%–${Math.max(...soc).toFixed(1)}%`:'—';
+    setResult('#historicalResult',
+      `Simulatie klaar · ${referenceDate} · ${days} dag(en) · bron ${forecast.source||'—'} · solver ${schedule.solver_status||'—'} · doelkost € ${Number(schedule.objective_eur||0).toFixed(2)} · SoC-bereik ${socRange}. Het resultaat staat ook op het dashboard.`,
+      'success');
+  }catch(error){setResult('#historicalResult',error.message,'error');}
+}
+async function testModbus(){
+  if(!await saveConfig(true)){
+    setResult('#modbusResult','Instellingen konden niet worden opgeslagen; de test is niet gestart.','error');
+    return;
+  }
+  setResult('#modbusResult','Modbus-registers worden read-only uitgelezen…','pending');
+  try{
+    const response=await fetch('/api/config/test-modbus',{method:'POST'}),result=await response.json();
+    if(!response.ok)throw Error(result.detail||response.statusText);
+    const readings=result.readings||{};
+    const value=(raw,unit,digits=2)=>Number.isFinite(Number(raw))?`${Number(raw).toFixed(digits)} ${unit}`:null;
+    const parts=[
+      ['SoC',value(readings.soc_percent,'%',1)],
+      ['PV',value(readings.pv_kw,'kW')],
+      ['Huisverbruik',value(readings.load_kw,'kW')],
+      ['Net',value(readings.grid_kw,'kW')],
+      ['Batterij',value(readings.battery_kw,'kW')],
+      ['Modus',readings.mode]
+    ].filter(([,text])=>text).map(([label,text])=>`${label}: ${text}`);
+    setResult('#modbusResult',`Uitlezing geslaagd · ${parts.join(' · ')}`,'success');
+  }catch(error){setResult('#modbusResult',error.message,'error');}
+}
+async function testP1(){
+  if(!await saveConfig(true)){
+    setResult('#p1Result','Instellingen konden niet worden opgeslagen; de test is niet gestart.','error');
+    return;
+  }
+  setResult('#p1Result','HomeWizard P1 wordt lokaal uitgelezen…','pending');
+  try{
+    const response=await fetch('/api/config/test-p1',{method:'POST'}),result=await response.json();
+    if(!response.ok)throw Error(result.detail||response.statusText);
+    const direction=result.grid_kw>=0?'afname':'injectie';
+    setResult('#p1Result',`P1-uitlezing geslaagd · ${Math.abs(result.grid_kw).toFixed(3)} kW ${direction} (${result.meter_model||'HomeWizard P1'})`,'success');
+  }catch(error){setResult('#p1Result',error.message,'error');}
+}
+const historicalDefaultDate=new Date();
+historicalDefaultDate.setDate(historicalDefaultDate.getDate()-7);
+document.querySelector('#historicalReferenceDate').value=[
+  historicalDefaultDate.getFullYear(),
+  String(historicalDefaultDate.getMonth()+1).padStart(2,'0'),
+  String(historicalDefaultDate.getDate()).padStart(2,'0')
+].join('-');
+loadConfig().catch(error=>{const notice=document.querySelector('#notice');notice.textContent=error.message;notice.className='notice-bar warning';});
+const initialPane=location.hash.replace('#','');
+if(initialPane){
+  const initialButton=[...document.querySelectorAll('.app-nav button')].find(button=>button.getAttribute('onclick')?.includes(initialPane));
+  if(initialButton)showPane(initialPane,initialButton);
+}
+document.querySelector('#fluviusOperator').addEventListener('change',()=>{
+  document.querySelector('#fluviusCapacityRate').value=0;
+  document.querySelector('#fluviusKwhRate').value=0;
+  fluviusSourceUrl='';showFluviusSource();
+});
+document.querySelector('#azimuthStringSelect').addEventListener('change',syncAzimuthToolFromSelectedRow);
+document.querySelector('#latitude').addEventListener('change',()=>{
+  const latitude=Number(document.querySelector('#latitude').value);
+  if(Number.isFinite(latitude)){solarLatitude=latitude;}
+  applyCoordinateInputsToMap();
+});
+document.querySelector('#longitude').addEventListener('change',()=>{
+  const longitude=Number(document.querySelector('#longitude').value);
+  if(Number.isFinite(longitude)){solarLongitude=longitude;}
+  applyCoordinateInputsToMap();
+});
+document.querySelector('#locationAddress').addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();searchAddress();}
+});
+fetch('/api/status').then(r=>r.json()).then(show).catch(e=>{document.querySelector('#notice').textContent='EMS start op; eerste planning wordt berekend.';});
+</script>
+</body>
+</html>

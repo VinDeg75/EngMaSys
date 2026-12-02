@@ -1,0 +1,8 @@
+numpy
+scipy
+pymodbus>=3.6.0
+requests
+pyyaml
+fastapi
+uvicorn
+holidays

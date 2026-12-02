@@ -1,0 +1,96 @@
+latitude: 50.966047
+longitude: 3.655714
+location_address: Steenweg 239, 9810 Nazareth
+location_municipality: Nazareth-De Pinte
+location_postal_code: '9810'
+fluvius_operator: fluvius_imewo
+fluvius_capacity_tariff_eur_kw_month: 4.5167485
+fluvius_kwh_tariff_eur_kwh: 0.0259311
+fluvius_tariff_year: 2026
+fluvius_tariff_source_url: https://www.fluvius.be/sites/fluvius/files/2025-11/distributienettarieven-elektriciteit-afname-fluvius-imewo-01012026-31122026.xlsx
+pv_capacity_kw: 13.92
+panel_tilt: 45
+panel_azimuth: 147
+pv_strings:
+- name: PV 1
+  peak_kw: 13.92
+  azimuth: 147.6
+  tilt: 45
+pv_temperature_coefficient_pct_per_c: -0.35
+pv_noct_c: 45
+battery_capacity_kwh: 61.4
+battery_max_power_kw: 10.0
+battery_min_soc: 49
+battery_reserve_soc: 50
+battery_max_soc: 100.0
+trading_enabled: false
+trading_profile: max_self_consumption
+minimum_trade_profit_eur_kwh: 0.04
+minimum_trade_energy_kwh: 0.5
+forecast_d2_prices_enabled: true
+da_price_forecast_enabled: true
+ttf_gas_eur_mwh: 35
+ets_co2_eur_ton: 70
+da_calibration_window_days: 90
+charge_efficiency: 0.95
+discharge_efficiency: 0.95
+grid_limit_kw: 17.3
+capacity_peak_kw: 2.5
+degradation_cost_eur_kwh: 0.02
+dry_run: true
+offline_simulation: false
+modbus_enabled: true
+modbus_inverter_model: solis_s6_eh3p
+modbus_host: 192.168.129.91
+modbus_port: 1502
+modbus_unit_id: 1
+modbus_registers:
+  soc_percent:
+    type: input
+    address: 33139
+    words: 1
+    word_order: big
+    scale: 1
+    signed: false
+  pv_kw:
+    type: input
+    address: 33057
+    words: 2
+    word_order: big
+    scale: 0.001
+    signed: false
+  load_kw:
+    type: input
+    address: 33147
+    words: 1
+    word_order: big
+    scale: 0.001
+    signed: false
+volatile_control_register: null
+p1_enabled: true
+p1_provider: homewizard
+p1_host: 192.168.129.7
+p1_port: 80
+p1_timeout_seconds: 3.0
+ev_enabled: false
+ev_daily_charge_kwh: 8
+ev_max_charge_kw: 7.4
+ev_plug_in_hour: 18
+ev_departure_hour: 7
+electric_heating_enabled: false
+heating_system_type: resistance
+heating_setpoint_c: 20
+heating_heat_loss_kw_per_c: 0.2
+heating_max_power_kw: 2
+heat_pump_cop_at_7c: 3
+database_path: data/ems_data.sqlite
+forecast_url: https://api.open-meteo.com/v1/forecast
+historical_weather_url: https://archive-api.open-meteo.com/v1/archive
+tariff_provider: energy_knights
+tariff_url: null
+tariff_price_scale: 1
+energy_knights_product: agilior_online
+energy_knights_solar_option: true
+energy_market_url: https://api.energy-charts.info/price
+feed_in_price_eur_kwh: 0.04
+solver_time_limit_seconds: 0.15
