@@ -1,6 +1,7 @@
-latitude: 50.966047
-longitude: 3.655714
-location_address: Steenweg 239, 9810 Nazareth
+latitude: 50.95373
+longitude: 3.637086
+location_address: Korte Zandstraat, Eke, Nazareth-De Pinte, Gent, Oost-Vlaanderen,
+  Vlaanderen, 9810, België
 location_municipality: Nazareth-De Pinte
 location_postal_code: '9810'
 fluvius_operator: fluvius_imewo
@@ -10,11 +11,11 @@ fluvius_tariff_year: 2026
 fluvius_tariff_source_url: https://www.fluvius.be/sites/fluvius/files/2025-11/distributienettarieven-elektriciteit-afname-fluvius-imewo-01012026-31122026.xlsx
 pv_capacity_kw: 13.92
 panel_tilt: 45
-panel_azimuth: 147
+panel_azimuth: -171
 pv_strings:
 - name: PV 1
   peak_kw: 13.92
-  azimuth: 147.6
+  azimuth: -171.8
   tilt: 45
 pv_temperature_coefficient_pct_per_c: -0.35
 pv_noct_c: 45
