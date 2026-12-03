@@ -7,7 +7,7 @@ from statistics import median
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from core.da_price_forecaster import DayAheadPriceForecaster
+from core.da_price_forecaster import DYNAMIC_PRICE_FORECAST_HOURS, DayAheadPriceForecaster
 from core.forecasters import (
     OPEN_METEO_ARCHIVE_LAG_DAYS,
     OpenMeteoForecaster,
@@ -164,23 +164,39 @@ class EMSEngine:
                         da_rows = self.da_price_forecaster.get_72h_price_forecast(stamps)
                         if [row["timestamp"] for row in da_rows] != labels:
                             raise ValueError("DA-prijsprognose is niet op de horizon uitgelijnd")
-                        belpex_prices = [row["blended_eur_mwh"] for row in da_rows]
+                        blended_prices = [row["blended_eur_mwh"] for row in da_rows]
+                        available_prices = [
+                            float(price) for price in blended_prices if price is not None
+                        ]
+                        if not available_prices:
+                            raise ValueError("DA-prijsraming bevat geen bekende prijswaarden")
+                        neutral_belpex = median(available_prices)
+                        belpex_prices = [
+                            neutral_belpex if price is None else float(price)
+                            for price in blended_prices
+                        ]
                         supplier_prices, export_prices = (
                             self.tariffs.belpex_prices_to_energy_knights(belpex_prices)
                         )
                         estimated_prices = [
                             row["official_epex_eur_mwh"] is None
+                            and row["predicted_eur_mwh"] is not None
                             for row in da_rows
                         ]
-                        price_available = [True] * len(stamps)
+                        price_available = [
+                            row.get("price_available", row["blended_eur_mwh"] is not None)
+                            for row in da_rows
+                        ]
+                        tariff_source_prices = (
+                            "Energy Knights Agilior Online + 48-uurs CWE-DA-prijsraming "
+                            "+ gepubliceerde EPEX-prijzen"
+                        )
                         if self.da_price_forecaster.last_forecast_warning:
                             warnings.append(
                                 "Officiële prijsbron valt terug op lokale cache: "
                                 f"{self.da_price_forecaster.last_forecast_warning}"
                             )
-                        tariff_source = (
-                            "Energy Knights Agilior Online + 72-uurs CWE-DA-prijsraming"
-                        )
+                        tariff_source = tariff_source_prices
                         tariff_formula = "da_trend_agilior_online_v1"
                         used_da_forecast = True
                     except Exception as exc:
@@ -305,6 +321,49 @@ class EMSEngine:
                 warnings.append(
                     "D+2-prijsprognose uitgeschakeld; gecachte D+2-ramingen zijn verborgen "
                     "en vervangen door een neutrale referentieprijs voor de optimizer."
+                )
+        forecast_cutoff = stamps[0] + timedelta(hours=DYNAMIC_PRICE_FORECAST_HOURS)
+        capped_estimates = [
+            index
+            for index, stamp in enumerate(stamps)
+            if stamp >= forecast_cutoff
+            and estimated_prices[index]
+            and price_available[index]
+        ]
+        if capped_estimates:
+            for index in capped_estimates:
+                estimated_prices[index] = False
+                price_available[index] = False
+            warnings.append(
+                f"Dynamische prijsramingen zijn beperkt tot {DYNAMIC_PRICE_FORECAST_HOURS} uur; "
+                "daarna blijven alleen gepubliceerde day-aheadprijzen beschikbaar."
+            )
+        unavailable_indices = [
+            index for index, available in enumerate(price_available) if not available
+        ]
+        if unavailable_indices:
+            reference_indices = [
+                index
+                for index, available in enumerate(price_available)
+                if available and not estimated_prices[index]
+            ] or [
+                index for index, available in enumerate(price_available) if available
+            ]
+            if not reference_indices:
+                raise RuntimeError("Geen bekende prijs beschikbaar als neutrale referentie")
+            neutral_import = median(
+                [supplier_prices[index] for index in reference_indices]
+            )
+            neutral_export = median(
+                [export_prices[index] for index in reference_indices]
+            )
+            for index in unavailable_indices:
+                supplier_prices[index] = neutral_import
+                export_prices[index] = neutral_export
+            if not capped_estimates:
+                warnings.append(
+                    "Niet-beschikbare kwartierprijzen (waaronder ongepubliceerde uren na "
+                    "48 uur) zijn voor de optimizer vervangen door neutrale referentieprijzen."
                 )
         if any(estimated_prices):
             warnings.append(
@@ -503,6 +562,11 @@ class EMSEngine:
             except Exception as exc:
                 warnings.append(f"Optimizer unavailable; using self-use fallback: {exc}")
                 schedule = self_use_schedule(forecast, state, self.config)
+        if schedule.optimizer_details.get("feasible_incumbent_used"):
+            warnings.append(
+                "MILP-tijdslimiet bereikt; een haalbare planning wordt gebruikt, "
+                "maar optimaliteit is niet bewezen."
+            )
         SolisModbusClient(self.config).write_battery_setpoint(schedule.battery_kw[0])
         self.storage.audit("cycle", {
             "mode": state.mode,

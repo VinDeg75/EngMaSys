@@ -115,7 +115,7 @@
     <article class="card"><div class="label">EMS-setpoint</div><div class="value" id="setpoint">--<span class="unit"> kW</span></div></article>
     <article class="card"><div class="label">Planningstatus</div><div class="value" id="solver" style="font-size:17px">Laden…</div></article>
   </section>
-  <section class="chart-panel"><div class="chart-head"><h2 id="planningHorizonTitle">Verbruik, SoC, netstromen en tarieven · 72 uur</h2><span class="legend">kW: huis/import/injectie · SoC (%) met reservevloer · tarief (€/kWh)</span></div><div class="chart-box"><canvas id="chart"></canvas></div><p class="hint">Gestippelde lijnen tonen beschikbare prijsramingen; officiële prijzen blijven ononderbroken. Schakel de D+2-modelraming in via Instellingen. Negatieve tarieven zijn rood gemarkeerd.</p></section>
+  <section class="chart-panel"><div class="chart-head"><h2 id="planningHorizonTitle">Verbruik, SoC, netstromen en tarieven · 72 uur</h2><span class="legend">kW: huis/import/injectie · SoC (%) met reservevloer · tarief (€/kWh)</span></div><div class="chart-box"><canvas id="chart"></canvas></div><p class="hint">Dynamische prijsramingen lopen maximaal 48 uur vooruit; gepubliceerde day-aheadprijzen blijven leidend, ook daarna. Ontbrekende latere prijzen worden neutraal behandeld. Negatieve tarieven zijn rood gemarkeerd.</p></section>
   <section class="chart-panel"><div class="chart-head"><h2>PV, huisverbruik en batterijvermogen</h2><span class="legend">Alle vermogens starten op 0 kW · felle gele lijn: stand van de zon (hoogte) · buitentemperatuur indien beschikbaar</span></div><div class="chart-box"><canvas id="batteryChart"></canvas></div><p class="hint">De gemeten maandpiek wordt geschat met P1-metingen in afgeronde kwartieren (minstens 12 metingen). Voor de rest van de maand plant het EMS met de hoogste waarde van die piek en de Fluvius-minimumvloer. Tot een geldig kwartier beschikbaar is, geldt alleen de minimumvloer.</p></section>
   <section class="chart-panel plan-panel"><div class="chart-head"><h2>Beslissingen</h2><span class="legend">Verwachte batterijacties per dag</span></div><p class="hint">De planning licht per periode toe wat de batterij doet en welke energiehoeveelheid daarbij hoort.</p><div id="planExplanation"></div></section>
   </section>
@@ -245,7 +245,7 @@
       <label class="check"><input id="energyKnightsSolar" type="checkbox"> Energy Knights Solar-optie actief</label>
       <p class="hint">Agilior Online volgt de officiële formule: afname `(Belpex_15 × 1,03 + 7) €/MWh`, omgerekend naar €/kWh en inclusief 6% btw; Solar-injectie `(Belpex_15 − 12) €/MWh`. De getoonde leveranciersprijzen sluiten Fluvius/netkosten en heffingen uit; die blijven aparte optimalisatiekosten. Eigen JSON-providers moeten kwartierprijzen voor de volledige horizon van 72 uur leveren.</p>
       <label class="check"><input id="forecastD2PricesEnabled" type="checkbox"> Modelraming van dynamische prijzen voor overmorgen inschakelen</label>
-      <p class="hint">Zonder D+2-raming plant het EMS alleen met gepubliceerde prijzen en kan het kansen op overmorgen missen. Officiële prijzen blijven altijd voorgaan op de raming.</p>
+      <p class="hint">Historische D+2-ramingen worden alleen gebruikt binnen de maximale voorspelhorizon van 48 uur. Gepubliceerde day-aheadprijzen blijven ook daarbuiten beschikbaar en gaan altijd voor op een raming.</p>
     </section>
 
     <section class="settings-section">
@@ -337,13 +337,13 @@
           <option value="180">180 dagen</option><option value="365">365 dagen</option>
         </select></label>
       </div>
-      <label class="check"><input id="daForecastEnabled" type="checkbox"> Gebruik de 72-uurs DA-prijsraming in de MILP (Energy Knights retailtarief)</label>
+      <label class="check"><input id="daForecastEnabled" type="checkbox"> Gebruik de DA-modelraming tot 48 uur, gecombineerd met gepubliceerde day-aheadprijzen, in de MILP</label>
       <div class="settings-actions">
         <button type="button" class="primary" onclick="refreshDaForecast()">Ververs prijs- en weerforecast</button>
         <button type="button" onclick="calibrateDaModel()">Kalibreer model</button>
         <button type="button" onclick="saveDaConfig()">Instellingen opslaan</button>
       </div>
-      <p class="hint">Forecast is een deterministische NumPy Ridge-regressie op Belgische EPEX-prijzen en CWE-weerdrijvers; zonder minstens 14 historische prijsdagen wordt de merit-orderheuristiek gebruikt. Gepubliceerde Belgische kwartierprijzen overschrijven steeds de modelraming. Modelprijzen zijn schattingen, geen officiële EUPHEMIA-uitkomsten; MAE en R² zijn fit-metrics op de kalibratieset, geen onafhankelijke validatie.</p>
+      <p class="hint">Forecast is een deterministische NumPy Ridge-regressie op Belgische EPEX-prijzen en CWE-weerdrijvers; zonder minstens 14 historische prijsdagen wordt de merit-orderheuristiek gebruikt. De modelraming loopt maximaal 48 uur vooruit; gepubliceerde Belgische day-aheadprijzen blijven leidend, ook daarna. Ontbrekende prijzen na 48 uur worden alleen als neutrale referentie aan de optimizer gegeven. Modelprijzen zijn schattingen, geen officiële EUPHEMIA-uitkomsten; MAE en R² zijn fit-metrics op de kalibratieset, geen onafhankelijke validatie.</p>
     </div>
     <section class="chart-panel plan-panel">
       <div class="chart-head"><h2>Modelstatus en nauwkeurigheid</h2></div>
@@ -653,6 +653,14 @@ function show(data){
   const priceAvailable=f.price_available?.length===f.timestamps.length
     ? f.price_available
     : Array(f.timestamps.length).fill(true);
+  const pvCurtailment=p.pv_curtail_kw?.length===f.timestamps.length
+    ? p.pv_curtail_kw
+    : Array(f.timestamps.length).fill(0);
+  const netGridFlow=f.timestamps.map((_,index)=>
+    f.load_kw[index]-f.pv_kw[index]+p.battery_kw[index]+pvCurtailment[index]
+  );
+  const scheduledImport=netGridFlow.map(value=>Math.max(0,value));
+  const scheduledExport=netGridFlow.map(value=>Math.max(0,-value));
   const negativePriceStyle=color=>({
     pointRadius:context=>Number.isFinite(context.raw)&&context.raw<0?4:0,
     pointBackgroundColor:'#ff334f',pointBorderColor:'#fff',
@@ -674,8 +682,8 @@ function show(data){
     {label:'SoC (%)',data:p.soc_percent,borderColor:'#bd8cff',pointRadius:0,yAxisID:'soc',tension:.2},
     {label:`${minimumSocLabel} (${minimumTradeSoc.toFixed(1)}%)`,data:Array(p.soc_percent.length).fill(minimumTradeSoc),borderColor:'#bd8cff',borderDash:[6,5],pointRadius:0,yAxisID:'soc',tension:0},
     {label:`Min. huis-SoC (${minimumHomeSoc.toFixed(1)}%)`,data:Array(p.soc_percent.length).fill(minimumHomeSoc),borderColor:'#5ba8ff',borderDash:[3,5],pointRadius:0,yAxisID:'soc',tension:0},
-    {label:'Netimport (kW)',data:p.import_kw,borderColor:'#ff3f31',pointRadius:0,tension:.2},
-    {label:'Netinjectie (kW)',data:p.export_kw,borderColor:'#42d392',pointRadius:0,tension:.2},
+    {label:'Netimport (kW)',data:scheduledImport,borderColor:'#ff3f31',pointRadius:0,tension:.2},
+    {label:'Netinjectie (kW)',data:scheduledExport,borderColor:'#42d392',pointRadius:0,tension:.2},
     ...priceDatasets
   ];
   const monthlyPeakKw=data.current_monthly_peak_kw||0;
@@ -902,7 +910,7 @@ async function calibrateDaModel(){
 async function loadDaForecast(force=false){
   if(daForecastLoaded&&!force)return;
   const status=document.querySelector('#daForecastStatus');
-  status.textContent='72-uurs weer- en prijsgegevens worden opgehaald…';
+  status.textContent='72-uurs horizon met maximaal 48-uurs modelprijsraming wordt opgehaald…';
   try{
     const response=await fetch(`/api/forecast/da-trend${force?'?force=true':''}`);
     const data=await response.json();
@@ -1029,7 +1037,8 @@ function renderDaForecast(rows,refreshedAt,warning,officialPriceSource){
   const negative=rows.filter(row=>row.blended_eur_mwh<0).length;
   const refreshed=new Date(refreshedAt).toLocaleString('nl-BE',{timeZone:'Europe/Brussels'});
   const status=document.querySelector('#daForecastStatus');
-  status.textContent=`288 kwartieren · EPEX: ${officialPriceSource||'onbekend'} · bijgewerkt ${refreshed} · ${negative} intervallen met negatieve prijs${warning?` · ${warning}`:''}`;
+  const availableCount=rows.filter(row=>row.price_available??row.blended_eur_mwh!==null).length;
+  status.textContent=`72-uurs horizon · modelraming max. 48 uur · ${availableCount}/${rows.length} prijssegmenten beschikbaar · EPEX: ${officialPriceSource||'onbekend'} · bijgewerkt ${refreshed} · ${negative} intervallen met negatieve prijs${warning?` · ${warning}`:''}`;
   status.className=negative?'hint danger':warning?'hint warning':'hint';
 }
 function renderDaDailySummary(rows){
@@ -1042,11 +1051,15 @@ function renderDaDailySummary(rows){
   const tbody=document.querySelector('#daDailyRows');
   tbody.replaceChildren();
   [...days.entries()].slice(0,3).forEach(([day,entries],dayIndex)=>{
-    const prices=entries.map(item=>item.row.blended_eur_mwh);
+    const prices=entries
+      .map(item=>item.row.blended_eur_mwh)
+      .filter(Number.isFinite);
     let cheapest=null,priciest=null;
     for(let start=0;start+12<=entries.length;start++){
       const window=entries.slice(start,start+12);
-      const average=window.reduce((total,item)=>total+item.row.blended_eur_mwh,0)/12;
+      const windowPrices=window.map(item=>item.row.blended_eur_mwh);
+      if(windowPrices.some(price=>!Number.isFinite(price)))continue;
+      const average=windowPrices.reduce((total,price)=>total+price,0)/12;
       if(!cheapest||average<cheapest.average)cheapest={average,entry:window[0]};
       if(!priciest||average>priciest.average)priciest={average,entry:window[0]};
     }
@@ -1056,11 +1069,13 @@ function renderDaDailySummary(rows){
       const end=new Date(first.getTime()+3*60*60*1000);
       return `${first.toLocaleTimeString('nl-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})}–${end.toLocaleTimeString('nl-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})}`;
     };
-    const average=prices.reduce((sum,value)=>sum+value,0)/prices.length;
+    const average=prices.length?prices.reduce((sum,value)=>sum+value,0)/prices.length:null;
     const values=[
       ['Vandaag','Morgen','Dag +2'][dayIndex],
-      Math.min(...prices).toFixed(1),average.toFixed(1),Math.max(...prices).toFixed(1),
-      (Math.max(...prices)-Math.min(...prices)).toFixed(1),
+      prices.length?Math.min(...prices).toFixed(1):'—',
+      average===null?'—':average.toFixed(1),
+      prices.length?Math.max(...prices).toFixed(1):'—',
+      prices.length?(Math.max(...prices)-Math.min(...prices)).toFixed(1):'—',
       formatWindow(cheapest),formatWindow(priciest)
     ];
     const row=document.createElement('tr');

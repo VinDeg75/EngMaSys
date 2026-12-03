@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timedelta
+from typing import Any
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -17,6 +18,41 @@ def _trading_active(config: EMSConfig) -> bool:
 def _trade_margin_threshold(config: EMSConfig) -> float:
     profile_multiplier = 2.0 if config.trading_profile == "balanced" else 1.0
     return config.minimum_trade_profit_eur_kwh * profile_multiplier
+
+
+def _is_feasible_solution(
+    solution: np.ndarray | None,
+    lower: np.ndarray,
+    upper: np.ndarray,
+    matrix: Any,
+    constraint_lower: np.ndarray,
+    constraint_upper: np.ndarray,
+    integrality: np.ndarray,
+) -> bool:
+    if solution is None:
+        return False
+    values = np.asarray(solution, dtype=float)
+    if values.shape != lower.shape or not np.all(np.isfinite(values)):
+        return False
+
+    tolerance = 1e-5
+    bounded_below = np.isfinite(lower)
+    bounded_above = np.isfinite(upper)
+    if np.any(values[bounded_below] < lower[bounded_below] - tolerance):
+        return False
+    if np.any(values[bounded_above] > upper[bounded_above] + tolerance):
+        return False
+
+    activities = matrix @ values
+    constrained_below = np.isfinite(constraint_lower)
+    constrained_above = np.isfinite(constraint_upper)
+    if np.any(activities[constrained_below] < constraint_lower[constrained_below] - tolerance):
+        return False
+    if np.any(activities[constrained_above] > constraint_upper[constrained_above] + tolerance):
+        return False
+
+    integer_values = values[integrality.astype(bool)]
+    return bool(np.all(np.abs(integer_values - np.rint(integer_values)) <= tolerance))
 
 
 def _terminal_autonomy_reserve(
@@ -340,7 +376,21 @@ def optimize_schedule(
         options={"time_limit": config.solver_time_limit_seconds, "presolve": True},
     )
     solver_elapsed_seconds = time.perf_counter() - solver_started
-    if not result.success or result.x is None:
+    feasible_solution = _is_feasible_solution(
+        result.x,
+        lower,
+        upper,
+        matrix,
+        constraint_lower,
+        constraint_upper,
+        integrality,
+    )
+    timed_out_with_incumbent = (
+        not result.success
+        and getattr(result, "status", None) == 1
+        and feasible_solution
+    )
+    if not feasible_solution or (not result.success and not timed_out_with_incumbent):
         raise RuntimeError(f"MILP solver failed: {result.message}")
 
     battery_kw = (result.x[charge] - result.x[discharge]).tolist()
@@ -395,6 +445,8 @@ def optimize_schedule(
         "variable_count": variable_count,
         "constraint_count": constraint_count,
         "integer_variable_count": int(integrality.sum()),
+        "optimality_proven": bool(result.success),
+        "feasible_incumbent_used": timed_out_with_incumbent,
         "parameters": {
             "horizon_quarters": n,
             "estimated_price_quarters": sum(forecast.estimated_price),

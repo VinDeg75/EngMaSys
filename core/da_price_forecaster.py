@@ -20,6 +20,7 @@ from core.storage import EMSStorage
 
 BRUSSELS = ZoneInfo("Europe/Brussels")
 CACHE_SECONDS = 30 * 60
+DYNAMIC_PRICE_FORECAST_HOURS = 48
 FEATURE_NAMES = (
     "be_wind_cf",
     "be_offshore_wind_cf",
@@ -105,19 +106,23 @@ class DayAheadPriceForecaster:
             raise ValueError("DA-prijsprognose vereist exact 288 kwartieren")
         weather = self._fetch_forecast_weather(stamps, force=force_weather_refresh)
         features = self._feature_rows(stamps, weather)
-        predicted = self._predict(features)
+        prediction_count = min(len(stamps), DYNAMIC_PRICE_FORECAST_HOURS * 4)
+        predicted = self._predict(features[:prediction_count])
         official_prices, official_source, warning = self._official_prices(stamps)
         self.last_forecast_warning = warning
         self.last_official_source = official_source
 
         rows: list[dict[str, Any]] = []
-        for index, (stamp, feature, prediction) in enumerate(zip(stamps, features, predicted)):
+        for index, (stamp, feature) in enumerate(zip(stamps, features)):
             official = official_prices.get(int(stamp.timestamp()))
+            prediction = float(predicted[index]) if index < prediction_count else None
+            blended = official if official is not None else prediction
             rows.append({
                 "timestamp": stamp.isoformat(),
-                "predicted_eur_mwh": float(prediction),
+                "predicted_eur_mwh": prediction,
                 "official_epex_eur_mwh": official,
-                "blended_eur_mwh": float(official if official is not None else prediction),
+                "blended_eur_mwh": float(blended) if blended is not None else None,
+                "price_available": blended is not None,
                 "cwe_wind_cf": feature["cwe_wind_cf"],
                 "cwe_solar_wm2": feature["cwe_solar_wm2"],
                 "be_temperature_c": weather["be_central"]["temperature_2m"][index],
@@ -127,9 +132,22 @@ class DayAheadPriceForecaster:
 
     def get_emhass_price_forecast(self, timestamps: list[datetime] | None = None) -> list[float]:
         """Return the blended Belgian spot forecast in €/kWh for EMHASS."""
+        rows = self.get_72h_price_forecast(timestamps)
+        return [price / 1000.0 for price in self._complete_blended_prices(rows)]
+
+    def _complete_blended_prices(self, rows: list[dict[str, Any]]) -> list[float]:
+        available = [
+            float(row["blended_eur_mwh"])
+            for row in rows
+            if row["blended_eur_mwh"] is not None
+        ]
+        if not available:
+            raise ForecastError("Geen bekende of voorspelde day-aheadprijzen beschikbaar")
+        neutral = float(np.median(available))
         return [
-            row["blended_eur_mwh"] / 1000.0
-            for row in self.get_72h_price_forecast(timestamps)
+            float(row["blended_eur_mwh"])
+            if row["blended_eur_mwh"] is not None else neutral
+            for row in rows
         ]
 
     def get_emhass_price_forecasts(
@@ -137,7 +155,7 @@ class DayAheadPriceForecaster:
         timestamps: list[datetime] | None = None,
     ) -> dict[str, list[float]]:
         rows = self.get_72h_price_forecast(timestamps)
-        belpex_prices = [row["blended_eur_mwh"] for row in rows]
+        belpex_prices = self._complete_blended_prices(rows)
         purchase, injection = self.tariffs.belpex_prices_to_energy_knights(belpex_prices)
         return {
             "load_cost_forecast": purchase,

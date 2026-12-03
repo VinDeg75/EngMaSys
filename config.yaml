@@ -1,7 +1,7 @@
-latitude: 50.95373
-longitude: 3.637086
-location_address: Korte Zandstraat, Eke, Nazareth-De Pinte, Gent, Oost-Vlaanderen,
-  Vlaanderen, 9810, België
+latitude: 50.9660461
+longitude: 3.655693
+location_address: 239, Steenweg, Eke, Nazareth-De Pinte, Gent, Oost-Vlaanderen, Vlaanderen,
+  9810, België
 location_municipality: Nazareth-De Pinte
 location_postal_code: '9810'
 fluvius_operator: fluvius_imewo
@@ -11,11 +11,11 @@ fluvius_tariff_year: 2026
 fluvius_tariff_source_url: https://www.fluvius.be/sites/fluvius/files/2025-11/distributienettarieven-elektriciteit-afname-fluvius-imewo-01012026-31122026.xlsx
 pv_capacity_kw: 13.92
 panel_tilt: 45
-panel_azimuth: -171
+panel_azimuth: 146
 pv_strings:
 - name: PV 1
   peak_kw: 13.92
-  azimuth: -171.8
+  azimuth: 146.3
   tilt: 45
 pv_temperature_coefficient_pct_per_c: -0.35
 pv_noct_c: 45
@@ -24,8 +24,8 @@ battery_max_power_kw: 10.0
 battery_min_soc: 49
 battery_reserve_soc: 50
 battery_max_soc: 100.0
-trading_enabled: false
-trading_profile: max_self_consumption
+trading_enabled: true
+trading_profile: balanced
 minimum_trade_profit_eur_kwh: 0.04
 minimum_trade_energy_kwh: 0.5
 forecast_d2_prices_enabled: true
@@ -94,4 +94,4 @@ energy_knights_product: agilior_online
 energy_knights_solar_option: true
 energy_market_url: https://api.energy-charts.info/price
 feed_in_price_eur_kwh: 0.04
-solver_time_limit_seconds: 0.15
+solver_time_limit_seconds: 3.0

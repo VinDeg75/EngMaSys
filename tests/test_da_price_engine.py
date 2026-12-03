@@ -22,14 +22,18 @@ class DaPriceEngineTests(unittest.TestCase):
         engine.weather.fetch_pv_and_temperature = Mock(
             return_value=([0.0] * len(stamps), [5.0] * len(stamps))
         )
-        rows = [
-            {
+        rows = []
+        for index, stamp in enumerate(stamps):
+            official = 100.0 if index == 0 else 150.0 if index == 200 else None
+            predicted = 200.0 if 0 < index < 192 else None
+            blended = official if official is not None else predicted
+            rows.append({
                 "timestamp": stamp.isoformat(),
-                "blended_eur_mwh": 100.0 if index == 0 else 200.0,
-                "official_epex_eur_mwh": 100.0 if index == 0 else None,
-            }
-            for index, stamp in enumerate(stamps)
-        ]
+                "predicted_eur_mwh": predicted,
+                "official_epex_eur_mwh": official,
+                "blended_eur_mwh": blended,
+                "price_available": blended is not None,
+            })
         engine.da_price_forecaster.get_72h_price_forecast = Mock(return_value=rows)
 
         forecast, warnings = engine._forecast(stamps, observed_load_kw=1.0)
@@ -38,8 +42,17 @@ class DaPriceEngineTests(unittest.TestCase):
         self.assertAlmostEqual(forecast.import_price_eur_kwh[0], 0.1166)
         self.assertAlmostEqual(forecast.export_price_eur_kwh[0], 0.088)
         self.assertAlmostEqual(forecast.import_price_eur_kwh[1], 0.22578)
+        self.assertAlmostEqual(forecast.import_price_eur_kwh[200], 0.17119)
+        self.assertAlmostEqual(forecast.import_price_eur_kwh[210], 0.143895)
         self.assertEqual(forecast.estimated_price[0], False)
         self.assertEqual(forecast.estimated_price[1], True)
+        self.assertEqual(forecast.estimated_price[191], True)
+        self.assertEqual(forecast.estimated_price[192], False)
+        self.assertEqual(forecast.price_available[191], True)
+        self.assertEqual(forecast.price_available[192], False)
+        self.assertEqual(forecast.price_available[200], True)
+        self.assertEqual(forecast.price_available[210], False)
+        self.assertTrue(any("48 uur" in warning.lower() for warning in warnings))
         self.assertTrue(any("geen officiële" in warning.lower() for warning in warnings))
 
 

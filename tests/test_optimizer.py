@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import core.optimizer as optimizer_module
 from core.models import EMSConfig, ForecastData, ScheduleResult, SystemState
 from core.optimizer import explain_schedule, optimize_schedule, self_use_schedule
 
@@ -44,8 +45,11 @@ class OptimizerTests(unittest.TestCase):
         config = EMSConfig(fluvius_capacity_tariff_eur_kw_month=6.25)
         state = SystemState("2026-11-26T00:00:00+01:00", 60, 0, 1)
         result_vector = np.zeros(11)
+        result_vector[0] = 1.0
+        result_vector[4] = config.battery_capacity_kwh * state.soc_percent / 100
+        result_vector[10] = config.capacity_peak_kw
         with patch("core.optimizer.milp", return_value=SimpleNamespace(
-            success=True, x=result_vector, fun=0.0, message="test",
+            success=True, status=0, x=result_vector, fun=0.0, message="test",
         )) as solver:
             optimize_schedule(forecast, state, config)
         self.assertEqual(solver.call_args.args[0][-1], 6.25)
@@ -237,6 +241,53 @@ class OptimizerTests(unittest.TestCase):
             first_quarter["grid_charge_kw"] * 0.25,
             config.minimum_trade_energy_kwh - 1e-6,
         )
+
+    def test_timeout_keeps_feasible_price_arbitrage_incumbent_with_low_pv(self):
+        start = datetime(2026, 11, 26, tzinfo=timezone(timedelta(hours=1)))
+        timestamps = [
+            (start + timedelta(minutes=15 * index)).isoformat()
+            for index in range(8)
+        ]
+        forecast = ForecastData(
+            timestamps=timestamps,
+            load_kw=[0.0] * 8,
+            pv_kw=[0.0] * 8,
+            import_price_eur_kwh=[0.10, 0.20, 0.20, 0.20, 0.50, 0.50, 0.50, 0.50],
+            export_price_eur_kwh=[0.04, 0.04, 0.04, 0.04, 0.80, 0.80, 0.80, 0.80],
+        )
+        config = EMSConfig(
+            battery_capacity_kwh=10,
+            battery_max_power_kw=4,
+            battery_min_soc=15,
+            battery_reserve_soc=25,
+            minimum_trade_profit_eur_kwh=0.04,
+            minimum_trade_energy_kwh=0.5,
+            fluvius_kwh_tariff_eur_kwh=0,
+            fluvius_capacity_tariff_eur_kw_month=0,
+            degradation_cost_eur_kwh=0.02,
+            solver_time_limit_seconds=2,
+        )
+        state = SystemState(timestamps[0], 25, 0, 0)
+        actual_milp = optimizer_module.milp
+
+        def time_limited_incumbent(*args, **kwargs):
+            result = actual_milp(*args, **kwargs)
+            return SimpleNamespace(
+                success=False,
+                status=1,
+                x=result.x,
+                fun=result.fun,
+                message="Time limit reached",
+            )
+
+        with patch("core.optimizer.milp", side_effect=time_limited_incumbent):
+            schedule = optimize_schedule(forecast, state, config)
+
+        quarters = schedule.optimizer_details["quarters"]
+        self.assertTrue(any(quarter["grid_charge_kw"] > 0.01 for quarter in quarters[:4]))
+        self.assertTrue(any(quarter["battery_export_kw"] > 0.01 for quarter in quarters[4:]))
+        self.assertFalse(schedule.optimizer_details["optimality_proven"])
+        self.assertTrue(schedule.optimizer_details["feasible_incumbent_used"])
 
     def test_negative_injection_price_blocks_export_and_models_pv_curtailment(self):
         forecast = ForecastData(

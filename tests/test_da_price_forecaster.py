@@ -123,7 +123,10 @@ class DayAheadPriceForecasterTests(unittest.TestCase):
             patch.object(self.forecaster, "_fetch_forecast_weather", return_value=weather),
             patch.object(self.forecaster, "_feature_rows", return_value=[feature] * 288),
             patch.object(self.forecaster, "_official_prices", return_value=(
-                {int(stamps[0].timestamp()): 123.0},
+                {
+                    int(stamps[0].timestamp()): 123.0,
+                    int(stamps[200].timestamp()): 180.0,
+                },
                 "test",
                 None,
             )),
@@ -136,6 +139,13 @@ class DayAheadPriceForecasterTests(unittest.TestCase):
         self.assertIsNone(rows[1]["official_epex_eur_mwh"])
         self.assertEqual(rows[1]["blended_eur_mwh"], rows[1]["predicted_eur_mwh"])
         self.assertEqual(rows[0]["timestamp"], stamps[0].isoformat())
+        self.assertIsNotNone(rows[191]["predicted_eur_mwh"])
+        self.assertIsNone(rows[192]["predicted_eur_mwh"])
+        self.assertIsNone(rows[192]["blended_eur_mwh"])
+        self.assertFalse(rows[192]["price_available"])
+        self.assertEqual(rows[200]["official_epex_eur_mwh"], 180.0)
+        self.assertEqual(rows[200]["blended_eur_mwh"], 180.0)
+        self.assertTrue(rows[200]["price_available"])
 
     def test_calibration_persists_ridge_model_when_at_least_14_days_are_available(self):
         with tempfile.TemporaryDirectory() as directory:

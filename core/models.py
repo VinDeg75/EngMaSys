@@ -83,7 +83,7 @@ class EMSConfig:
     energy_knights_solar_option: bool = True
     energy_market_url: str = "https://api.energy-charts.info/price"
     feed_in_price_eur_kwh: float = 0.04
-    solver_time_limit_seconds: float = 0.15
+    solver_time_limit_seconds: float = 3.0
 
     def __post_init__(self) -> None:
         if not self.pv_strings:
