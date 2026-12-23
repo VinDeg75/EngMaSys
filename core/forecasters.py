@@ -501,8 +501,9 @@ class TariffAdapter:
         return purchase, injection, estimated, estimate_method, warnings, price_available
 
     def _energy_knights_prices(self, belpex_prices: list[float]) -> tuple[list[float], list[float]]:
+        vat_factor = 1.0 + float(self.config.vat_electricity_pct) / 100.0
         purchase_prices = [
-            (price * 1.03 + 7.0) / 1000.0 * 1.06
+            (price * 1.03 + 7.0) / 1000.0 * vat_factor
             for price in belpex_prices
         ]
         injection_prices = [

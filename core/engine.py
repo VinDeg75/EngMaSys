@@ -537,7 +537,7 @@ class EMSEngine:
         current_monthly_peak_kw = self.storage.get_monthly_peak(current_month)
         trading_active = (
             self.config.trading_enabled
-            and self.config.trading_profile != "max_self_consumption"
+            and self.config.trading_profile in {"confort", "trading"}
         )
         minimum_trade_soc_percent = (
             max(self.config.battery_min_soc, self.config.battery_reserve_soc)
@@ -692,7 +692,7 @@ class EMSEngine:
 
         trading_active = (
             self.config.trading_enabled
-            and self.config.trading_profile != "max_self_consumption"
+            and self.config.trading_profile in {"confort", "trading"}
         )
         if trading_active:
             simulation_config = replace(

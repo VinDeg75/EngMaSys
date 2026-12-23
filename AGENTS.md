@@ -19,6 +19,36 @@ Bouw een deterministisch, lokaal draaiend **Energy Management System (EMS)** in 
 - **Net & Tarieven:** 3x25A aansluiting (~17.3 kW limiet), Energy Knights dynamische kwartiertarieven, en **Fluvius capaciteitstarief** (maandelijkse kwartierpiek weging, minimumvloer `2.5 kW`).
 - **Hardwarebescherming (KRITIEK):** Schrijf hoogfrequente laad-/ontlaadcommando's **uitsluitend naar vluchtige RAM-registers** op de Solis S6 (bijv. via Modbus TCP proxy op poort `1502`). Schrijf **NOOIT** in een lus naar niet-vluchtige EEPROM-registers.
 
+### Fluvius capaciteitstarief — verplichte EMS-regels
+Het capaciteitstarief is geen extra kWh-kost, maar een netkost op basis van gelijktijdig afnemen:
+
+- Met een digitale meter meet Fluvius het elektrische verbruik per **15 minuten**.
+- De **maandpiek** is de hoogste gemiddelde afname in één kwartier gedurende die maand, uitgedrukt in kW.
+- De minimale bijdrage bedraagt **2,5 kW**. Onder deze waarde geldt de maandpiek als 2,5 kW.
+- Injectiepieken tellen niet mee voor het capaciteitstarief. Een batterij die PV terug levert kan dus geen afnamepiek verhogen; een batterij die tegelijk uit het net laadt wel.
+- De geoptimaliseerde EMS-piek is een **voorspelde of geplande kW-piek**, geen kWh-hoeveelheid. Eén kwartier van 3,0 kW is 0,75 kWh in dat kwartier.
+- De netto-afname voor elk kwartier is:
+
+  $$
+  P_{net,import,t}=\max(0,P_{huis,t}-P_{PV,t}+P_{batterij\ laden,t}-P_{batterij\ ontladen,t})
+  $$
+
+- Elke netlading maakt de geplande maandpiek groter:
+
+  $$
+  P_{maand}=\max(P_{capaciteit\,vloer},\ \max_t P_{net,import,t},\ P_{gemeten\,maandpiek})
+  $$
+
+- De huidige code bewaakt `capacity_peak_kw` en de gemeten P1-maandpiek als ondergrenzen. De MILP-piekvariabele moet altijd gelijk zijn aan of groter zijn dan de maximum kwartierimport.
+- Confort-, Trading- en Self-use-profielen mogen netladen alleen als het totale voordeel de verwachte extra `kW × capaciteitstarief/kW` plus omvormerverlies en geschatte batterijsleeftijd rechtvaardigt.
+- Sla op in tests: een kwartier met 2 kW huisbelasting plus 3 kW netladen moet een maandpiek van minstens 5 kW plannen; injectie zonder netafname blijft buiten de capaciteitspiek.
+
+Officiële bronnen:
+
+- [Vlaamse Nutsregulator: capaciteitstarief](https://www.vlaamsenutsregulator.be/elektriciteit-en-aardgas/nettarieven/capaciteitstarief)
+- [Fluvius: hoe wordt het capaciteitstarief aangerekend](https://www.fluvius.be/nl/factuur-en-tarieven/capaciteitstarief/gezinnen-en-kleine-ondernemingen/aangerekend)
+- [Fluvius: hoe kan ik mijn factuur verlagen](https://www.fluvius.be/nl/factuur-en-tarieven/capaciteitstarief/gezinnen-en-kleine-ondernemingen/factuur-verlagen)
+
 ---
 
 ## 3. Mappenstructuur

@@ -5,10 +5,13 @@ location_address: 239, Steenweg, Eke, Nazareth-De Pinte, Gent, Oost-Vlaanderen, 
 location_municipality: Nazareth-De Pinte
 location_postal_code: '9810'
 fluvius_operator: fluvius_imewo
-fluvius_capacity_tariff_eur_kw_month: 4.5167485
-fluvius_kwh_tariff_eur_kwh: 0.0259311
+fluvius_capacity_tariff_eur_kw_month: 4.788
+fluvius_kwh_tariff_eur_kwh: 0
+electricity_network_tariff_eur_kwh: 0.052300000000000006
+excise_electricity_eur_kwh: 0.06396
+vat_electricity_pct: 6
 fluvius_tariff_year: 2026
-fluvius_tariff_source_url: https://www.fluvius.be/sites/fluvius/files/2025-11/distributienettarieven-elektriciteit-afname-fluvius-imewo-01012026-31122026.xlsx
+fluvius_tariff_source_url: ''
 pv_capacity_kw: 13.92
 panel_tilt: 45
 panel_azimuth: 146
@@ -21,11 +24,30 @@ pv_temperature_coefficient_pct_per_c: -0.35
 pv_noct_c: 45
 battery_capacity_kwh: 61.4
 battery_max_power_kw: 10.0
-battery_min_soc: 49
-battery_reserve_soc: 50
+battery_min_soc: 35
+battery_reserve_soc: 90
 battery_max_soc: 100.0
 trading_enabled: true
-trading_profile: balanced
+trading_profile: confort
+monthly_soc_targets:
+  '1': 80
+  '2': 80
+  '3': 70
+  '4': 60
+  '5': 55
+  '6': 55
+  '7': 55
+  '8': 55
+  '9': 60
+  '10': 70
+  '11': 80
+  '12': 80
+comfort_forecast_hours: 48
+self_use_forecast_hours: 48
+smart_charge_price_mode: fixed
+smart_charge_discount_pct: 20
+smart_charge_fixed_price_eur_kwh: 0.2
+smart_charge_target_soc: 80
 minimum_trade_profit_eur_kwh: 0.04
 minimum_trade_energy_kwh: 0.5
 forecast_d2_prices_enabled: true

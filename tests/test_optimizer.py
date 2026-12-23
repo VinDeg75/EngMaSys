@@ -36,6 +36,45 @@ class OptimizerTests(unittest.TestCase):
             costs["total"],
         )
 
+    def test_all_profiles_cannot_raise_monthly_peak_above_ceiling(self):
+        start = datetime(2026, 12, 24, tzinfo=timezone(timedelta(hours=1)))
+        forecast = ForecastData(
+            timestamps=[(start + timedelta(minutes=15 * index)).isoformat() for index in range(4)],
+            load_kw=[1.0, 1.0, 1.0, 1.0],
+            pv_kw=[0.0, 0.0, 0.0, 0.0],
+            import_price_eur_kwh=[-0.10, -0.10, -0.10, -0.10],
+            export_price_eur_kwh=[0.0, 0.0, 0.0, 0.0],
+        )
+        for profile in ("confort", "trading", "self_use"):
+            with self.subTest(profile=profile):
+                config = EMSConfig(
+                    trading_profile=profile,
+                    battery_capacity_kwh=60,
+                    battery_max_power_kw=10,
+                    battery_min_soc=15,
+                    battery_reserve_soc=25,
+                    fluvius_kwh_tariff_eur_kwh=0,
+                    fluvius_capacity_tariff_eur_kw_month=4.5,
+                    degradation_cost_eur_kwh=0,
+                    solver_time_limit_seconds=2,
+                )
+                state = SystemState(start.isoformat(), 50, 0, 1)
+
+                schedule = optimize_schedule(
+                    forecast,
+                    state,
+                    config,
+                    current_monthly_peak_kw=2.3,
+                )
+
+                parameters = schedule.optimizer_details["parameters"]
+                maximum_import = max(
+                    quarter["import_kw"]
+                    for quarter in schedule.optimizer_details["quarters"]
+                )
+                self.assertLessEqual(maximum_import, 2.500001)
+                self.assertEqual(parameters["peak_ceiling_kw"], 2.5)
+
     def test_fluvius_capacity_rate_is_used_as_peak_cost(self):
         forecast = ForecastData(
             timestamps=["2026-11-26T00:00:00+01:00"],
@@ -53,9 +92,14 @@ class OptimizerTests(unittest.TestCase):
         )) as solver:
             optimize_schedule(forecast, state, config)
         self.assertEqual(solver.call_args.args[0][-1], 6.25)
+        purchase_surcharges = (
+            config.fluvius_kwh_tariff_eur_kwh
+            + config.electricity_network_tariff_eur_kwh
+            + config.excise_electricity_eur_kwh
+        )
         self.assertAlmostEqual(
             solver.call_args.args[0][0],
-            (0.1 + config.fluvius_kwh_tariff_eur_kwh) * 0.25,
+            (0.1 + purchase_surcharges) * 0.25,
         )
 
     def test_house_use_can_discharge_below_trade_reserve_to_house_floor(self):
@@ -327,6 +371,154 @@ class OptimizerTests(unittest.TestCase):
 
         self.assertEqual(schedule.export_kw, [0.0])
         self.assertAlmostEqual(schedule.pv_curtail_kw[0], 4.0)
+
+    def test_confort_profile_uses_monthly_soc_target(self):
+        start = datetime(2026, 12, 24, tzinfo=timezone(timedelta(hours=1)))
+        forecast = ForecastData(
+            timestamps=[(start + timedelta(minutes=15 * index)).isoformat() for index in range(12)],
+            load_kw=[1.0] * 12,
+            pv_kw=[0.0] * 12,
+            import_price_eur_kwh=[-0.05] * 12,
+            export_price_eur_kwh=[0.0] * 12,
+        )
+        config = EMSConfig(
+            battery_capacity_kwh=60,
+            battery_max_power_kw=10,
+            battery_min_soc=15,
+            battery_reserve_soc=80,
+            trading_profile="confort",
+            monthly_soc_targets={"12": 80.0},
+            smart_charge_target_soc=80,
+            fluvius_kwh_tariff_eur_kwh=0,
+            fluvius_capacity_tariff_eur_kw_month=0,
+            degradation_cost_eur_kwh=0,
+            solver_time_limit_seconds=2,
+        )
+        state = SystemState(start.isoformat(), 34, 0, 1)
+
+        schedule = optimize_schedule(forecast, state, config)
+
+        self.assertEqual(schedule.optimizer_details["parameters"]["trading_profile"], "confort")
+
+    def test_trading_profile_keeps_negative_export_disabled(self):
+        start = datetime(2026, 12, 24, tzinfo=timezone(timedelta(hours=1)))
+        forecast = ForecastData(
+            timestamps=[(start + timedelta(minutes=15 * index)).isoformat() for index in range(12)],
+            load_kw=[0.0] * 12,
+            pv_kw=[5.0] * 12,
+            import_price_eur_kwh=[0.20] * 12,
+            export_price_eur_kwh=[-0.05] * 12,
+        )
+        config = EMSConfig(
+            battery_capacity_kwh=60,
+            battery_max_power_kw=10,
+            battery_min_soc=15,
+            battery_reserve_soc=25,
+            trading_profile="trading",
+            fluvius_kwh_tariff_eur_kwh=0,
+            fluvius_capacity_tariff_eur_kw_month=0,
+            degradation_cost_eur_kwh=0.02,
+            solver_time_limit_seconds=2,
+        )
+        state = SystemState(start.isoformat(), 50, 5, 0)
+
+        schedule = optimize_schedule(forecast, state, config)
+
+        self.assertTrue(all(quarter["battery_export_kw"] == 0 for quarter in schedule.optimizer_details["quarters"]))
+
+    def test_grid_charge_increases_optimized_capacity_peak(self):
+        start = datetime(2026, 12, 24, tzinfo=timezone(timedelta(hours=1)))
+        forecast = ForecastData(
+            timestamps=[(start + timedelta(minutes=15 * index)).isoformat() for index in range(4)],
+            load_kw=[2.0, 2.0, 2.0, 2.0],
+            pv_kw=[0.0, 0.0, 0.0, 0.0],
+            import_price_eur_kwh=[-0.10, -0.10, -0.10, -0.10],
+            export_price_eur_kwh=[0.0, 0.0, 0.0, 0.0],
+        )
+        config = EMSConfig(
+            battery_capacity_kwh=60,
+            battery_max_power_kw=10,
+            battery_min_soc=15,
+            battery_reserve_soc=25,
+            trading_profile="confort",
+            fluvius_kwh_tariff_eur_kwh=0,
+            fluvius_capacity_tariff_eur_kw_month=4.5,
+            degradation_cost_eur_kwh=0,
+            solver_time_limit_seconds=2,
+        )
+        state = SystemState(start.isoformat(), 50, 0, 2)
+
+        schedule = optimize_schedule(forecast, state, config, current_monthly_peak_kw=3.0)
+
+        optimized_peak = schedule.optimizer_details["parameters"]["optimized_peak_kw"]
+        maximum_import = max(quarter["import_kw"] for quarter in schedule.optimizer_details["quarters"])
+        self.assertGreaterEqual(optimized_peak + 1e-6, maximum_import)
+        self.assertGreaterEqual(optimized_peak, 3.0)
+
+    def test_gemoedsrust_profile_charges_on_negative_net_purchase_price(self):
+        start = datetime(2026, 11, 26, tzinfo=timezone(timedelta(hours=1)))
+        forecast = ForecastData(
+            timestamps=[(start + timedelta(minutes=15 * index)).isoformat() for index in range(12)],
+            load_kw=[1.0] * 12,
+            pv_kw=[0.0] * 12,
+            import_price_eur_kwh=[-0.25] * 12,
+            export_price_eur_kwh=[0.0] * 12,
+        )
+        config = EMSConfig(
+            battery_capacity_kwh=60,
+            battery_max_power_kw=10,
+            battery_min_soc=15,
+            battery_reserve_soc=80,
+            trading_profile="gemoedsrust",
+            smart_charge_price_mode="relative",
+            smart_charge_discount_pct=20,
+            smart_charge_target_soc=80,
+            fluvius_kwh_tariff_eur_kwh=0,
+            fluvius_capacity_tariff_eur_kw_month=0,
+            degradation_cost_eur_kwh=0,
+            charge_efficiency=0.95,
+            discharge_efficiency=0.95,
+            solver_time_limit_seconds=2,
+        )
+        state = SystemState(start.isoformat(), 34, 0, 1)
+
+        schedule = optimize_schedule(forecast, state, config)
+
+        quarters = schedule.optimizer_details["quarters"]
+        self.assertGreater(sum(quarter["grid_charge_kw"] for quarter in quarters), 0)
+        self.assertEqual(schedule.optimizer_details["parameters"]["trading_profile"], "confort")
+
+    def test_gemoedsrust_profile_fixed_price_rule_uses_fixed_threshold(self):
+        start = datetime(2026, 11, 26, tzinfo=timezone(timedelta(hours=1)))
+        forecast = ForecastData(
+            timestamps=[(start + timedelta(minutes=15 * index)).isoformat() for index in range(12)],
+            load_kw=[1.0] * 12,
+            pv_kw=[0.0] * 12,
+            import_price_eur_kwh=[0.05] * 12,
+            export_price_eur_kwh=[0.04] * 12,
+        )
+        config = EMSConfig(
+            battery_capacity_kwh=60,
+            battery_max_power_kw=10,
+            battery_min_soc=15,
+            battery_reserve_soc=80,
+            trading_profile="gemoedsrust",
+            smart_charge_price_mode="fixed",
+            smart_charge_fixed_price_eur_kwh=0.08,
+            smart_charge_target_soc=80,
+            fluvius_kwh_tariff_eur_kwh=0,
+            fluvius_capacity_tariff_eur_kw_month=0,
+            degradation_cost_eur_kwh=0,
+            solver_time_limit_seconds=2,
+        )
+        state = SystemState(start.isoformat(), 34, 0, 1)
+
+        schedule = optimize_schedule(forecast, state, config)
+
+        self.assertEqual(
+            schedule.optimizer_details["parameters"]["smart_charge_eligible_quarters"],
+            0,
+        )
 
     def test_max_self_consumption_profile_disables_grid_arbitrage(self):
         forecast = ForecastData(

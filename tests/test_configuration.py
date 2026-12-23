@@ -47,7 +47,7 @@ class ConfigurationTests(unittest.TestCase):
             EMSConfig(minimum_trade_energy_kwh=3.0).validate()
 
     def test_trading_profile_and_d2_forecast_option_are_validated(self):
-        for profile in ("max_trading", "balanced", "max_self_consumption"):
+        for profile in ("confort", "trading", "self_use"):
             EMSConfig(trading_profile=profile).validate()
         EMSConfig(forecast_d2_prices_enabled=False).validate()
         with self.assertRaisesRegex(ValueError, "Onbekend handelsprofiel"):

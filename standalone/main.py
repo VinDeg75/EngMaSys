@@ -274,9 +274,12 @@ def test_modbus() -> dict[str, Any]:
 def test_p1() -> dict[str, Any]:
     try:
         reading = HomeWizardP1Client(engine.config).read()
+        month = datetime.now(BRUSSELS).strftime("%Y-%m")
+        monthly_peak_kw = engine.storage.get_monthly_peak(month)
         return {
             "ok": True,
             "grid_kw": reading.grid_kw,
+            "monthly_peak_kw": monthly_peak_kw,
             "active_power_w": reading.active_power_w,
             "meter_model": reading.meter_model,
         }

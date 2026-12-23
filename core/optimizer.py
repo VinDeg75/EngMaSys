@@ -12,12 +12,37 @@ from core.models import EMSConfig, ForecastData, ScheduleResult, SystemState
 
 
 def _trading_active(config: EMSConfig) -> bool:
-    return config.trading_enabled and config.trading_profile != "max_self_consumption"
+    return config.trading_enabled and config.trading_profile in {"trading", "confort"}
+
+
+def _smart_charge_active(config: EMSConfig) -> bool:
+    return _trading_active(config) and config.trading_profile == "confort"
 
 
 def _trade_margin_threshold(config: EMSConfig) -> float:
-    profile_multiplier = 2.0 if config.trading_profile == "balanced" else 1.0
+    if _smart_charge_active(config):
+        return 0.0
+    profile_multiplier = 1.0
     return config.minimum_trade_profit_eur_kwh * profile_multiplier
+
+
+def _comfort_target_soc(config: EMSConfig, forecast: ForecastData) -> float:
+    if not forecast.timestamps:
+        return config.smart_charge_target_soc
+    month = datetime.fromisoformat(forecast.timestamps[0]).month
+    monthly = config.monthly_soc_targets.get(str(month))
+    if monthly is not None:
+        return float(monthly)
+    return config.smart_charge_target_soc
+
+
+def _trimmed_mean(values: list[float]) -> float:
+    finite = sorted(value for value in values if np.isfinite(value))
+    if not finite:
+        return 0.0
+    trim_count = max(0, len(finite) // 10)
+    trimmed = finite[trim_count:len(finite) - trim_count] if trim_count else finite
+    return float(np.mean(trimmed))
 
 
 def _is_feasible_solution(
@@ -175,8 +200,13 @@ def optimize_schedule(
     constraint_count = 14 * n
     trade_margin_threshold = _trade_margin_threshold(config)
     objective = np.zeros(variable_count)
+    purchase_surcharges = (
+        config.fluvius_kwh_tariff_eur_kwh
+        + config.electricity_network_tariff_eur_kwh
+        + config.excise_electricity_eur_kwh
+    )
     objective[imp] = (
-        np.asarray(forecast.import_price_eur_kwh) + config.fluvius_kwh_tariff_eur_kwh
+        np.asarray(forecast.import_price_eur_kwh) + purchase_surcharges
     ) * dt
     objective[exp] = -np.asarray(forecast.export_price_eur_kwh) * dt
     objective[charge] = config.degradation_cost_eur_kwh * dt
@@ -188,6 +218,7 @@ def optimize_schedule(
 
     lower = np.zeros(variable_count)
     upper = np.full(variable_count, np.inf)
+    peak_ceiling = max(config.capacity_peak_kw, current_monthly_peak_kw)
     upper[imp] = upper[exp] = config.grid_limit_kw
     upper[charge] = upper[discharge] = config.battery_max_power_kw
     upper[grid_charge] = upper[battery_export] = config.battery_max_power_kw
@@ -214,13 +245,56 @@ def optimize_schedule(
     lower[soc] = config.battery_capacity_kwh * minimum_soc / 100
     lower[soc.stop - 1] = max(lower[soc.stop - 1], terminal_autonomy_energy)
     upper[soc] = config.battery_capacity_kwh * config.battery_max_soc / 100
-    lower[peak] = max(config.capacity_peak_kw, current_monthly_peak_kw)
+    lower[peak] = peak_ceiling
     upper[peak] = config.grid_limit_kw
 
     round_trip_efficiency = config.charge_efficiency * config.discharge_efficiency
-    import_cost = np.asarray(forecast.import_price_eur_kwh) + config.fluvius_kwh_tariff_eur_kwh
+    import_cost = np.asarray(forecast.import_price_eur_kwh) + purchase_surcharges
     export_price = np.asarray(forecast.export_price_eur_kwh)
     degradation_per_grid_kwh = config.degradation_cost_eur_kwh * (1 + round_trip_efficiency)
+    smart_charge_target_soc = (
+        _comfort_target_soc(config, forecast)
+        if config.trading_profile == "confort"
+        else config.smart_charge_target_soc
+    )
+    smart_charge_target_soc = min(smart_charge_target_soc, config.battery_max_soc)
+    smart_eligible: list[bool] = [False] * n
+    if _smart_charge_active(config):
+        reference_import = _trimmed_mean([float(value) for value in import_cost])
+        initial_energy = config.battery_capacity_kwh * state.soc_percent / 100
+        target_energy = config.battery_capacity_kwh * smart_charge_target_soc / 100
+        estimated_energy = initial_energy
+        for t in range(n):
+            estimated_pv_surplus = max(
+                0.0,
+                float(forecast.pv_kw[t] - forecast.load_kw[t]),
+            )
+            estimated_energy = min(
+                config.battery_capacity_kwh * config.battery_max_soc / 100,
+                estimated_energy + estimated_pv_surplus * dt * config.charge_efficiency,
+            )
+            net_purchase_price = (
+                float(import_cost[t])
+                + config.degradation_cost_eur_kwh
+            ) / config.charge_efficiency
+            negative_price = net_purchase_price < 0
+            if config.smart_charge_price_mode == "fixed":
+                cheap_price = net_purchase_price <= config.smart_charge_fixed_price_eur_kwh
+            else:
+                cheap_price = net_purchase_price <= reference_import * (1 - config.smart_charge_discount_pct / 100)
+            future_pv_surplus = sum(
+                max(0.0, float(forecast.pv_kw[index] - forecast.load_kw[index]))
+                for index in range(t + 1, n)
+            ) * dt * config.charge_efficiency
+            sufficient_pv = estimated_energy + future_pv_surplus >= target_energy
+            smart_eligible[t] = (negative_price or cheap_price) and not sufficient_pv
+            if negative_price:
+                smart_eligible[t] = estimated_energy < target_energy
+
+    if _smart_charge_active(config):
+        target_reward_eur_per_kwh = 0.08
+        objective[soc.stop - 1] -= target_reward_eur_per_kwh
+
     best_future_profit: list[float | None] = []
     export_profit: list[float | None] = []
     export_eligible: list[bool] = []
@@ -249,12 +323,16 @@ def optimize_schedule(
         )
         export_profit.append(margin)
         eligible = (
-            float(export_price[t]) >= 0
+            not _smart_charge_active(config)
+            and float(export_price[t]) >= 0
             and margin is not None
             and margin > trade_margin_threshold
             and _trading_active(config)
         )
         export_eligible.append(eligible)
+        if _smart_charge_active(config) and not smart_eligible[t]:
+            upper[grid_charge.start + t] = 0.0
+            upper[grid_charge_active.start + t] = 0.0
         if not eligible:
             upper[battery_export.start + t] = 0.0
             upper[battery_export_active.start + t] = 0.0
@@ -268,7 +346,10 @@ def optimize_schedule(
     constraint_lower = np.full(constraint_count, -np.inf)
     constraint_upper = np.full(constraint_count, np.inf)
     initial_energy = config.battery_capacity_kwh * state.soc_percent / 100
-    minimum_trade_power_kw = config.minimum_trade_energy_kwh / dt
+    minimum_trade_power_kw = (
+        0.0 if _smart_charge_active(config)
+        else config.minimum_trade_energy_kwh / dt
+    )
     minimum_trade_energy = config.battery_capacity_kwh * minimum_trade_soc / 100
     for t in range(n):
         balance_row = t
@@ -300,6 +381,14 @@ def optimize_schedule(
 
         pv_surplus_kw = max(0.0, forecast.pv_kw[t] - forecast.load_kw[t])
         net_load_kw = max(0.0, forecast.load_kw[t] - forecast.pv_kw[t])
+        remaining_peak_headroom = max(0.0, peak_ceiling - net_load_kw)
+        upper[grid_charge.start + t] = min(
+            upper[grid_charge.start + t],
+            remaining_peak_headroom,
+        )
+        if remaining_peak_headroom < 0.01:
+            upper[grid_charge.start + t] = 0.0
+            upper[grid_charge_active.start + t] = 0.0
         grid_charge_lower_row = 3 * n + t
         rows.extend((grid_charge_lower_row,) * 2)
         cols.extend((grid_charge.start + t, charge.start + t))
@@ -418,7 +507,7 @@ def optimize_schedule(
         solved_export_kw,
         np.asarray(forecast.export_price_eur_kwh) * dt,
     ))
-    fluvius_energy_cost = float(solved_import_kw.sum() * config.fluvius_kwh_tariff_eur_kwh * dt)
+    fluvius_energy_cost = float(solved_import_kw.sum() * purchase_surcharges * dt)
     battery_wear_cost = float(
         (solved_charge_kw.sum() + solved_discharge_kw.sum())
         * config.degradation_cost_eur_kwh
@@ -481,12 +570,18 @@ def optimize_schedule(
             "capacity_peak_floor_kw": config.capacity_peak_kw,
             "peak_variable_lower_bound_kw": float(lower[peak]),
             "optimized_peak_kw": peak_kw,
+            "peak_ceiling_kw": peak_ceiling,
             "fluvius_energy_tariff_eur_kwh": config.fluvius_kwh_tariff_eur_kwh,
             "fluvius_capacity_tariff_eur_kw_month": config.fluvius_capacity_tariff_eur_kw_month,
             "battery_degradation_cost_eur_kwh": config.degradation_cost_eur_kwh,
             "minimum_trade_profit_eur_kwh": config.minimum_trade_profit_eur_kwh,
             "profile_trade_margin_threshold_eur_kwh": trade_margin_threshold,
             "trading_profile": config.trading_profile,
+            "smart_charge_price_mode": config.smart_charge_price_mode,
+            "smart_charge_discount_pct": config.smart_charge_discount_pct,
+            "smart_charge_fixed_price_eur_kwh": config.smart_charge_fixed_price_eur_kwh,
+            "smart_charge_target_soc_percent": smart_charge_target_soc,
+            "smart_charge_eligible_quarters": sum(smart_eligible),
             "minimum_trade_energy_kwh_per_quarter": config.minimum_trade_energy_kwh,
             "round_trip_efficiency_percent": round_trip_efficiency * 100,
         },

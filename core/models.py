@@ -18,6 +18,9 @@ class EMSConfig:
     fluvius_operator: str = "fluvius_imewo"
     fluvius_capacity_tariff_eur_kw_month: float = 4.5167485
     fluvius_kwh_tariff_eur_kwh: float = 0.0259311
+    electricity_network_tariff_eur_kwh: float = 0.0523
+    excise_electricity_eur_kwh: float = 0.0825
+    vat_electricity_pct: float = 6.0
     fluvius_tariff_year: int = 2026
     fluvius_tariff_source_url: str = (
         "https://www.fluvius.be/sites/fluvius/files/2025-11/"
@@ -35,7 +38,18 @@ class EMSConfig:
     battery_reserve_soc: float = 25.0
     battery_max_soc: float = 100.0
     trading_enabled: bool = True
-    trading_profile: str = "balanced"
+    trading_profile: str = "trading"
+    monthly_soc_targets: dict[str, float] = field(default_factory=lambda: {
+        "1": 80.0, "2": 80.0, "3": 70.0, "4": 60.0,
+        "5": 55.0, "6": 55.0, "7": 55.0, "8": 55.0,
+        "9": 60.0, "10": 70.0, "11": 80.0, "12": 80.0,
+    })
+    comfort_forecast_hours: int = 48
+    self_use_forecast_hours: int = 48
+    smart_charge_price_mode: str = "relative"
+    smart_charge_discount_pct: float = 20.0
+    smart_charge_fixed_price_eur_kwh: float = 0.12
+    smart_charge_target_soc: float = 80.0
     minimum_trade_profit_eur_kwh: float = 0.04
     minimum_trade_energy_kwh: float = 0.5
     forecast_d2_prices_enabled: bool = True
@@ -86,6 +100,12 @@ class EMSConfig:
     solver_time_limit_seconds: float = 3.0
 
     def __post_init__(self) -> None:
+        profile_aliases = {
+            "balanced": "trading", "max_trading": "trading",
+            "gemoedsrust": "confort", "paranoia": "confort",
+            "max_self_consumption": "self_use",
+        }
+        self.trading_profile = profile_aliases.get(self.trading_profile, self.trading_profile)
         if not self.pv_strings:
             self.pv_strings = [{
                 "name": "PV 1",
@@ -147,9 +167,22 @@ class EMSConfig:
             raise ValueError("Handelsplanning moet ja of nee zijn")
         if (
             not isinstance(self.trading_profile, str)
-            or self.trading_profile not in {"max_trading", "balanced", "max_self_consumption"}
+            or self.trading_profile not in {"confort", "trading", "self_use"}
         ):
             raise ValueError("Onbekend handelsprofiel")
+        if not isinstance(self.monthly_soc_targets, dict):
+            raise ValueError("Maandelijkse SoC-equalizer moet een object zijn")
+        for month, target in self.monthly_soc_targets.items():
+            if str(month) not in {str(index) for index in range(1, 13)}:
+                raise ValueError("Maand in SoC-equalizer moet 1 tot 12 zijn")
+            if not isfinite(float(target)) or not 0 <= float(target) <= 100:
+                raise ValueError("Doel-SoC in SoC-equalizer moet tussen 0 en 100% liggen")
+        if not isinstance(self.comfort_forecast_hours, int) or not 24 <= self.comfort_forecast_hours <= 48:
+            raise ValueError("Confort-voorspelvenster moet 24 tot 48 uur zijn")
+        if not isinstance(self.self_use_forecast_hours, int) or not 24 <= self.self_use_forecast_hours <= 48:
+            raise ValueError("Self-use-voorspelvenster moet 24 tot 48 uur zijn")
+        if self.smart_charge_price_mode not in {"relative", "fixed"}:
+            raise ValueError("Slimme laadprijs moet 'relative' of 'fixed' zijn")
         if not isinstance(self.forecast_d2_prices_enabled, bool):
             raise ValueError("D+2-prijsprognose moet ja of nee zijn")
         if not isinstance(self.da_price_forecast_enabled, bool):
@@ -225,6 +258,15 @@ class EMSConfig:
         if not isfinite(self.battery_max_power_kw) or self.battery_max_power_kw <= 0:
             raise ValueError("Maximaal batterijvermogen moet groter dan nul zijn")
         if (
+            not isfinite(self.smart_charge_discount_pct)
+            or not 0 <= self.smart_charge_discount_pct <= 100
+            or not isfinite(self.smart_charge_fixed_price_eur_kwh)
+            or self.smart_charge_fixed_price_eur_kwh < 0
+            or not isfinite(self.smart_charge_target_soc)
+            or not self.battery_min_soc <= self.smart_charge_target_soc <= self.battery_max_soc
+        ):
+            raise ValueError("Slimme laadinstellingen liggen buiten het geldige bereik")
+        if (
             not isfinite(self.minimum_trade_profit_eur_kwh)
             or self.minimum_trade_profit_eur_kwh < 0
         ):
@@ -237,6 +279,15 @@ class EMSConfig:
             raise ValueError(
                 "Minimum handelsenergie moet positief zijn en haalbaar binnen één kwartier"
             )
+        if (
+            not isfinite(self.electricity_network_tariff_eur_kwh)
+            or self.electricity_network_tariff_eur_kwh < 0
+            or not isfinite(self.excise_electricity_eur_kwh)
+            or self.excise_electricity_eur_kwh < 0
+            or not isfinite(self.vat_electricity_pct)
+            or not 0 <= self.vat_electricity_pct <= 100
+        ):
+            raise ValueError("Net-, accijns- en btw-tarieven moeten geldige niet-negatieve bedragen zijn")
         if (
             not isfinite(self.charge_efficiency)
             or not 0 < self.charge_efficiency <= 1
